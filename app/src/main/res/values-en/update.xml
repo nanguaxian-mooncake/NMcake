@@ -38,7 +38,7 @@
     <string name="update_notif_downloading_short">Downloading</string>
     <string name="update_notif_component_done">Course component downloaded</string>
     <string name="update_notif_app_done">Update downloaded</string>
-    <string name="update_notif_component_done_text">Return to SleepDown to review the component check</string>
+    <string name="update_notif_component_done_text">Return to NMcake to review the component check</string>
     <string name="update_notif_app_done_text">Tap to install %1$s</string>
     <string name="update_notif_ready_install_short">Ready</string>
     <string name="update_notif_component_failed">Course component download failed</string>

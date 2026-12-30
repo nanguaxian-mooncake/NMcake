@@ -9,7 +9,7 @@
             android:name=".BenchmarkWallpaperReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.xiaomanjun.sleepdownschedule.benchmark.CONFIGURE_WALLPAPER" />
+                <action android:name="com.nangua.nmcake.benchmark.CONFIGURE_WALLPAPER" />
             </intent-filter>
         </receiver>
     </application>

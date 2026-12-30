@@ -39,8 +39,8 @@
     <string name="exp_component_startup_perm">Auto-launch</string>
     <string name="exp_component_bg_run">Background run</string>
     <string name="exp_bg_run_title">Background</string>
-    <string name="exp_bg_run_body">The component caches your latest synced schedule. If updates lag, allow auto-launch and background running in system settings; after force-stopping SleepDown, reopen it and sync once.</string>
-    <string name="exp_bg_run_body_honor">The component caches your latest synced schedule. If updates lag, allow auto-launch and background running in system settings; after force-stopping SleepDown, reopen it and sync once. Some Honor models also verify component signatures.</string>
+    <string name="exp_bg_run_body">The component caches your latest synced schedule. If updates lag, allow auto-launch and background running in system settings; after force-stopping NMcake, reopen it and sync once.</string>
+    <string name="exp_bg_run_body_honor">The component caches your latest synced schedule. If updates lag, allow auto-launch and background running in system settings; after force-stopping NMcake, reopen it and sync once. Some Honor models also verify component signatures.</string>
     <string name="exp_parallel_live_title">Pair with Live</string>
     <string name="exp_parallel_live_honor">Both YOYO Suggestions and Live Update notifications are active.</string>
     <string name="exp_parallel_live_coloros">Fluid Cloud handles pre-class reminders; Live Updates handle in-class, break, and next-day reminders.</string>
@@ -73,7 +73,7 @@
     <string name="exp_island_focus_on">Enabled</string>
     <string name="exp_island_focus_off">Disabled</string>
     <string name="exp_island_focus_unknown">Unavailable from system</string>
-    <string name="exp_island_shizuku_denied">Shizuku permission wasn’t granted. Make sure Shizuku is running and allow SleepDown.</string>
+    <string name="exp_island_shizuku_denied">Shizuku permission wasn’t granted. Make sure Shizuku is running and allow NMcake.</string>
     <string name="exp_island_auth_method">Auth method</string>
     <string name="exp_island_focus_notif">Focus alerts</string>
     <string name="exp_island_opt_course_name">Class name</string>
@@ -85,9 +85,9 @@
     <string name="exp_island_aod">AOD</string>
     <string name="exp_island_expand_glow">Expanded glow</string>
     <string name="exp_island_expand_glow_summary">Show flowing light effects when Super Island expands</string>
-    <string name="exp_island_auth_dialog_message">Choose how to authorize SleepDown. Rooted devices can verify directly.</string>
+    <string name="exp_island_auth_dialog_message">Choose how to authorize NMcake. Rooted devices can verify directly.</string>
     <string name="exp_island_enable_title">Enable Super Island</string>
-    <string name="exp_island_enable_body">Complete Shizuku or root authorization first, then enable Super Island and display permissions for SleepDown in system settings. Auto-launch and background running are recommended. Falls back to standard Live Updates if unauthorized.</string>
+    <string name="exp_island_enable_body">Complete Shizuku or root authorization first, then enable Super Island and display permissions for NMcake in system settings. Auto-launch and background running are recommended. Falls back to standard Live Updates if unauthorized.</string>
     <string name="exp_island_shizuku_title">Start Shizuku</string>
     <string name="exp_island_shizuku_body">After installing Shizuku, enable Wireless debugging in Developer options, pair it, start the Shizuku service, then return here to authorize. Rooted devices can authorize directly.</string>
     <string name="exp_island_download_shizuku">Download Shizuku</string>
@@ -131,7 +131,7 @@
     <string name="exp_preview_test_created_msg">Created a test class starting in ~21–22 minutes. Return to the home screen and check in 1–2 minutes.</string>
     <string name="exp_component_invalid_apk">Downloaded file is not a valid course component APK</string>
     <string name="exp_component_package_mismatch">Course component package name mismatch. Installation stopped</string>
-    <string name="exp_component_missing_metadata">Downloaded APK is missing SleepDown component metadata</string>
-    <string name="exp_component_signature_mismatch">Course component signature does not match SleepDown. Installation stopped</string>
+    <string name="exp_component_missing_metadata">Downloaded APK is missing NMcake component metadata</string>
+    <string name="exp_component_signature_mismatch">Course component signature does not match NMcake. Installation stopped</string>
     <string name="exp_component_wakeup_installed_conflict">Installed WakeUp Schedule uses the same package name and cannot be overwritten</string>
 </resources>

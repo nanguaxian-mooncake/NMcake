@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const dir = path.join(__dirname, '../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/shiguang');
+const dir = path.join(__dirname, '../../app/src/main/java/com/nangua/nmcake/feature/importing/shiguang');
 const template = fs.readFileSync(path.join(dir, 'ShiguangScriptExecution.kt'), 'utf8').match(/= """([\s\S]*?)"""\.trimIndent/)[1];
 const init = fs.readFileSync(path.join(dir, 'ShiguangBridgeProtocol.kt'), 'utf8').match(/ShiguangBridgeInitScript = """([\s\S]*?)"""\.trimIndent/)[1];
 const messages = [];

@@ -38,7 +38,7 @@
     <string name="update_notif_downloading_short">下载中</string>
     <string name="update_notif_component_done">课程组件下载完成</string>
     <string name="update_notif_app_done">更新下载完成</string>
-    <string name="update_notif_component_done_text">返回 SleepDown 查看组件检查结果</string>
+    <string name="update_notif_component_done_text">返回 NMcake 查看组件检查结果</string>
     <string name="update_notif_app_done_text">点击安装 %1$s</string>
     <string name="update_notif_ready_install_short">待安装</string>
     <string name="update_notif_component_failed">课程组件下载失败</string>

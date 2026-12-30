@@ -6,7 +6,7 @@
     <string name="import_preview_action">Preview</string>
     <string name="import_upload_file_desc">Upload file</string>
     <string name="import_reading_content">Reading import content…</string>
-    <string name="import_regular_hint">Supports SleepDown, WakeUp, and StarLink codes, or upload a schedule file.</string>
+    <string name="import_regular_hint">Supports NMcake, WakeUp, and StarLink codes, or upload a schedule file.</string>
 
     <string name="import_manual_title">Code / file import</string>
     <string name="import_ics_local_title">Local ICS import</string>
@@ -18,9 +18,9 @@
     <string name="import_mode_file">File</string>
     <string name="import_copy_prompt">Copy prompt</string>
     <string name="import_clean_format">Clean format</string>
-    <string name="import_paste_placeholder">Paste a SleepDown code/short code, WakeUp/StarLink code, or AI output</string>
+    <string name="import_paste_placeholder">Paste a NMcake code/short code, WakeUp/StarLink code, or AI output</string>
     <string name="import_ics_desc">Choose an .ics calendar file to parse class times and recurrence locally into a preview.</string>
-    <string name="import_file_desc">Supports PDF, images, spreadsheets, and common documents; SleepDown files import locally without AI.</string>
+    <string name="import_file_desc">Supports PDF, images, spreadsheets, and common documents; NMcake files import locally without AI.</string>
     <string name="import_selected_file">Selected: %1$s</string>
     <string name="import_recent">Recent imports</string>
     <string name="import_no_history">No import history</string>
@@ -29,7 +29,7 @@
     <string name="import_parse_and_preview">Parse &amp; preview</string>
     <string name="import_choose_ics">Choose ICS file</string>
     <string name="import_upload_file">Upload file</string>
-    <string name="import_prompt_clipboard_label">SleepDown schedule prompt</string>
+    <string name="import_prompt_clipboard_label">NMcake schedule prompt</string>
     <string name="import_token_incomplete_title">Incomplete schedule code</string>
     <string name="import_token_incomplete_message">Local validation couldn’t recognize this code. Use %1$s to clean up the schedule and import it?</string>
     <string name="import_token_repair_action">Fix with AI</string>
@@ -65,24 +65,24 @@
     <string name="import_course_weeks">%1$s · %2$s</string>
     <string name="import_conflict_notice">Time conflict detected: all classes and original times are kept. Overlapping slots show the earlier class first; tap to view others.</string>
 
-    <string name="import_script_save_title">Save &amp; upload portal script</string>
+    <string name="import_script_save_title">Save portal script</string>
     <string name="import_script_school_placeholder">Full school name</string>
-    <string name="import_script_save_message">The script will be saved to My adapters and uploaded to SleepDown. Sharing sends the script, school, page URL without query or fragment, adapter notes and ID, course count, random installation ID, app version and platform. Keep personal information out of scripts and notes.</string>
-    <string name="import_script_save_confirm">Save &amp; upload</string>
+    <string name="import_script_save_message">The script is saved only on this device under My adapters. Nothing is uploaded or shared. Keep personal information out of scripts and notes.</string>
+    <string name="import_script_save_confirm">Save script</string>
     <string name="import_script_own_api_title">Save school portal adapter?</string>
-    <string name="import_script_own_api_summary_named">Generated an import rule for “%1$s”. Save it locally for one-tap imports, or share it with classmates.</string>
-    <string name="import_script_own_api_summary">Generated a school import rule. Save it locally for one-tap imports, or share it with classmates.</string>
-    <string name="import_script_own_api_privacy">Sharing sends the script, school, page URL without query or fragment, adapter notes and ID, course count, random installation ID, app version and platform. Keep personal information out of scripts and notes.</string>
+    <string name="import_script_own_api_summary_named">Generated an import rule for “%1$s”. Save it locally for one-tap imports.</string>
+    <string name="import_script_own_api_summary">Generated a school import rule. Save it locally for one-tap imports.</string>
+    <string name="import_script_own_api_privacy">The script is saved only on this device and is never uploaded or shared. Keep personal information out of scripts and notes.</string>
     <string name="import_script_save_and_share">Save &amp; share</string>
-    <string name="import_script_save_local_only">Save locally only</string>
+    <string name="import_script_save_local_only">Save locally</string>
     <string name="import_script_save_skip">Don’t save</string>
     <string name="import_script_saved_local">Portal script saved to My adapters</string>
     <string name="import_script_saved_uploaded">Portal script saved and uploaded</string>
     <string name="import_script_saved_upload_failed">Script saved locally, but upload failed</string>
     <string name="import_script_save_failed">Couldn’t save portal script</string>
-    <string name="import_script_status_uploaded">Saved &amp; uploaded</string>
-    <string name="import_script_status_saving">Saving &amp; uploading…</string>
-    <string name="import_script_status_retry">Retry upload</string>
+    <string name="import_script_status_uploaded">Saved</string>
+    <string name="import_script_status_saving">Saving…</string>
+    <string name="import_script_status_retry">Retry save</string>
 
     <string name="import_badge_ai_generated">AI generated</string>
     <string name="import_badge_contains_ai">Includes AI</string>
@@ -200,7 +200,7 @@
 
     <string name="import_chatgpt_channel">ChatGPT sign-in</string>
     <string name="import_chatgpt_title">Connecting to ChatGPT</string>
-    <string name="import_chatgpt_text">Complete sign-in in your browser, then return to SleepDown.</string>
+    <string name="import_chatgpt_text">Complete sign-in in your browser, then return to NMcake.</string>
     <string name="import_chatgpt_cancel">Cancel sign-in</string>
 
     <string name="import_history_select_prompt">Select import records</string>
@@ -266,8 +266,8 @@
     <string name="import_confirm_send_text">Review the content above. Nothing is sent to AI until you confirm.</string>
     <string name="import_confirm_send_material">Review the selected materials. Nothing is sent to AI until you confirm.</string>
     <string name="import_confirm_send_action">Confirm &amp; parse</string>
-    <string name="import_script_hint_own_api">With your own API, you’ll be asked whether to save locally or share the script after importing.</string>
-    <string name="import_script_hint_auto_upload">Free AI automatically shares the script, school, cleaned page URL, adapter notes and ID, course count, random installation ID, app version and platform with SleepDown after you save. This helps improve school connectors. To skip sharing, use regular portal import or your own API.</string>
+    <string name="import_script_hint_own_api">After importing, you’ll be asked whether to save this portal script locally under My adapters.</string>
+    <string name="import_script_hint_auto_upload">Free AI automatically shares the script, school, cleaned page URL, adapter notes and ID, course count, random installation ID, app version and platform with NMcake after you save. This helps improve school connectors. To skip sharing, use regular portal import or your own API.</string>
     <string name="import_script_hint_free_blocked">“Auto-share connectors” is off, so free quota can’t be used.</string>
 
     <string name="import_capsule_state_desc">Input %1$s, output %2$s tokens; context budget %3$d tokens</string>
@@ -283,8 +283,8 @@
     <string name="import_local_file_prompt">Import this schedule</string>
     <string name="import_local_file_summary">Read %1$d class(es). Review or ask AI to adjust.</string>
     <string name="import_history_save_failed_read">Schedule read, but saving history failed</string>
-    <string name="import_ics_incomplete">SleepDown calendar content is incomplete</string>
-    <string name="import_json_parse_failed">Couldn’t parse SleepDown JSON</string>
+    <string name="import_ics_incomplete">NMcake calendar content is incomplete</string>
+    <string name="import_json_parse_failed">Couldn’t parse NMcake JSON</string>
     <string name="import_text_extract_failed">Couldn’t extract text from file</string>
     <string name="import_pdf_render_failed">Couldn’t read PDF pages</string>
     <string name="import_deepseek_no_image">This DeepSeek model accepts text only. Choose a vision model or select an XLSX or CSV file.</string>
@@ -325,14 +325,14 @@
     <string name="share_code_failed">Couldn’t create short code</string>
     <string name="share_json_failed">Couldn’t create JSON file</string>
     <string name="share_ics_failed">Couldn’t create ICS file</string>
-    <string name="share_code_subject">%1$s - SleepDown Short Code</string>
-    <string name="share_code_body">SleepDown schedule short code (valid for 15 min; paste in Code / file import)\n%1$s</string>
+    <string name="share_code_subject">%1$s - NMcake Short Code</string>
+    <string name="share_code_body">NMcake schedule short code (valid for 15 min; paste in Code / file import)\n%1$s</string>
     <string name="share_code_chooser">Share short code</string>
-    <string name="share_ics_subject">%1$s - SleepDown Schedule</string>
-    <string name="share_ics_clip">SleepDown ICS schedule</string>
+    <string name="share_ics_subject">%1$s - NMcake Schedule</string>
+    <string name="share_ics_clip">NMcake ICS schedule</string>
     <string name="share_ics_chooser">Share or save ICS schedule</string>
-    <string name="share_json_subject">%1$s - SleepDown Schedule JSON</string>
-    <string name="share_json_clip">SleepDown Schedule JSON</string>
+    <string name="share_json_subject">%1$s - NMcake Schedule JSON</string>
+    <string name="share_json_clip">NMcake Schedule JSON</string>
     <string name="share_json_chooser">Share or save JSON schedule</string>
 
     <string name="schedule_course_updated">Class updated</string>

@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
-    private static final String SOURCE_PACKAGE = "com.xiaomanjun.sleepdownschedule";
+    private static final String SOURCE_PACKAGE = "com.nangua.nmcake";
     private static final String WARM_UP_ACTION =
             "com.suda.yzune.wakeupschedule.action.WARM_UP";
 

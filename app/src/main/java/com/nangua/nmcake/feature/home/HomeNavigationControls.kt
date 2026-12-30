@@ -1,0 +1,230 @@
+package com.nangua.nmcake.feature.home
+
+import com.nangua.nmcake.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.sleepdown.backdrop.Backdrop
+import com.nangua.nmcake.glass.components.LiquidButton
+import com.kyant.shapes.Capsule
+import com.nangua.nmcake.DockAlignment
+import com.nangua.nmcake.ScheduleConfigEntity
+import com.nangua.nmcake.core.ui.chrome.LiquidChrome
+import com.nangua.nmcake.core.ui.chrome.homeActionIconPainter
+import com.nangua.nmcake.core.ui.material.LocalHomeMaterialStyle
+import com.nangua.nmcake.glass.ui.GlassLens
+import com.nangua.nmcake.glass.ui.GlassPill
+import com.nangua.nmcake.glass.ui.LocalAdaptiveGlass
+import com.nangua.nmcake.glass.ui.glassForegroundColor
+import com.nangua.nmcake.glass.ui.glassUsesLightStyle
+import kotlinx.coroutines.delay
+
+@Composable
+fun ScheduleManagerEntryPill(
+    visible: Boolean,
+    backdrop: Backdrop?,
+    config: ScheduleConfigEntity,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalContext.current.resources
+    BackHandler(enabled = visible) {
+        onDismiss()
+    }
+    LaunchedEffect(visible) {
+        if (visible) {
+            delay(5_000)
+            onDismiss()
+        }
+    }
+    val density = LocalDensity.current
+    val bottomInset = with(density) { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).getBottom(this).toDp() }
+    val dockBottomOffset = (bottomInset + 8.dp).coerceAtLeast(8.dp)
+    val pillBottomOffset = dockBottomOffset + 68.dp
+    val dockAlignment = when (config.dockAlignment) {
+        DockAlignment.LEFT -> Alignment.BottomStart
+        DockAlignment.CENTER -> Alignment.BottomCenter
+        DockAlignment.RIGHT -> Alignment.BottomEnd
+    }
+    val horizontalPadding = when (config.dockAlignment) {
+        DockAlignment.LEFT -> PaddingValues(start = 18.dp, bottom = pillBottomOffset)
+        DockAlignment.CENTER -> PaddingValues(start = 18.dp, end = 18.dp, bottom = pillBottomOffset)
+        DockAlignment.RIGHT -> PaddingValues(end = 18.dp, bottom = pillBottomOffset)
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontalPadding),
+        contentAlignment = dockAlignment
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = scaleIn(initialScale = 0.4f, animationSpec = tween(320, easing = CubicBezierEasing(0.2f, 0.75f, 0.2f, 1f))),
+            exit = scaleOut(targetScale = 0.4f, animationSpec = tween(120))
+        ) {
+            val entryAlpha by transition.animateFloat(
+                transitionSpec = { tween(if (targetState == androidx.compose.animation.EnterExitState.Visible) 320 else 120) },
+                label = "schedule settings entry alpha"
+            ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+            val entryModifier = Modifier.graphicsLayer {
+                alpha = entryAlpha
+                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+            }
+            val adaptiveGlass = LocalAdaptiveGlass.current
+            val homeStyle = LocalHomeMaterialStyle.current
+            val dark = homeStyle?.dark ?: !adaptiveGlass.lightGlass
+            val lightGlass = !dark
+            val contentColor = homeStyle?.foreground?.let(::ComposeColor) ?: adaptiveGlass.contentColor
+            if (backdrop != null) {
+                LiquidButton(
+                    onClick = onClick,
+                    backdrop = backdrop,
+                    modifier = entryModifier.width(140.dp),
+                    height = 48.dp,
+                    blurRadius = LiquidChrome.blur,
+                    lensHeight = LiquidChrome.lensHeight,
+                    lensAmount = LiquidChrome.lensAmount,
+                    nativeDarkOverride = dark,
+                    darkOverride = dark,
+                    nativePrimaryColor = ComposeColor.Unspecified,
+                    surfaceColor = LiquidChrome.fill(lightGlass),
+                    chromaticAberration = false,
+                    shadowEnabled = lightGlass,
+                    shadowStyle = LiquidChrome.buttonShadow,
+                    highlightEnabled = true,
+                    contentPadding = PaddingValues(horizontal = 18.dp)
+                ) {
+                    Text(
+                        strings.getString(R.string.home_schedules),
+                        color = contentColor,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            } else {
+                GlassPill(
+                    backdrop = null,
+                    config = config,
+                    modifier = entryModifier
+                        .width(140.dp)
+                        .height(48.dp),
+                    onClick = onClick
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            strings.getString(R.string.home_schedules),
+                            color = contentColor,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DockBackdropContinuityPatch(modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val bottomInset = with(density) { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).getBottom(this).toDp() }
+    val height = (bottomInset + 92.dp).coerceAtLeast(92.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(ComposeColor.Transparent)
+    )
+}
+
+@Composable
+internal fun DockTabContent(iconRes: Int, label: String, iconSize: Dp, selected: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .background(ComposeColor.Transparent),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
+    ) {
+        Icon(homeActionIconPainter(iconRes, selected = selected), contentDescription = null,
+            modifier = Modifier.size(iconSize))
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+fun DockItem(selected: Boolean, backdrop: Backdrop?, config: ScheduleConfigEntity, iconRes: Int, label: String, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = Modifier
+            .clip(Capsule())
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .height(60.dp)
+            .width(78.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (pressed) {
+            GlassLens(
+                backdrop = backdrop,
+                config = config,
+                pressProgress = 1f,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Column(
+            modifier = Modifier.padding(vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+        ) {
+            Icon(homeActionIconPainter(iconRes, selected = selected), contentDescription = null,
+                modifier = Modifier.size(22.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        }
+    }
+}

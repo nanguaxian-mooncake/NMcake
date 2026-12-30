@@ -2,7 +2,7 @@
     <string name="guide_update_error">更新失败：%1$s</string>
     <string name="guide_network_error">请检查网络连接</string>
     <string name="guide_agree_notice">点击「同意并继续」即表示同意隐私政策。安装与活跃统计可单独选择。</string>
-    <string name="guide_privacy">SleepDown 隐私政策</string>
+    <string name="guide_privacy">NMcake 隐私政策</string>
     <string name="guide_privacy_summary">课表、作息与偏好设置默认只留在你的手机里，点击查看完整条款</string>
     <string name="guide_privacy_view">查看隐私政策详情</string>
     <string name="guide_storage">本地优先存储与备份</string>
@@ -10,7 +10,7 @@
     <string name="guide_network">联网与分享</string>
     <string name="guide_network_summary">同意后会自动获取配置，并按设置检查更新。AI 会向模型发送所需内容，免费 AI 教务导课保存后会自动共享解析脚本。</string>
     <string name="privacy_usage_stats">安装与活跃统计</string>
-    <string name="privacy_usage_stats_summary">可选。向 SleepDown 发送随机安装编号、设备型号、制造商及系统和应用版本，帮助统计使用情况和排查兼容性问题。</string>
+    <string name="privacy_usage_stats_summary">可选。向 NMcake 发送随机安装编号、设备型号、制造商及系统和应用版本，帮助统计使用情况和排查兼容性问题。</string>
     <string name="guide_privacy_close">关闭隐私政策</string>
     <string name="guide_close">关闭</string>
     <string name="guide_ai_service">AI 服务</string>
@@ -59,7 +59,7 @@
     <string name="guide_ai_import">AI 智能识别导入</string>
     <string name="guide_ai_import_hint">支持课表截图、PDF、Excel 与文本，自动整理节次与周次</string>
     <string name="guide_codes">口令与 ICS 日历</string>
-    <string name="guide_codes_hint">兼容 SleepDown、WakeUp、星链分享口令及 ICS 文件</string>
+    <string name="guide_codes_hint">兼容 NMcake、WakeUp、星链分享口令及 ICS 文件</string>
     <string name="guide_hello">你好</string>
     <string name="guide_optimizing">正在优化应用</string>
     <string name="guide_still_preparing">还需要一点点时间</string>
@@ -114,7 +114,7 @@
     <string name="guide_edges_hint">为课程卡片、菜单与浮层边缘点亮凝光边界</string>
     <string name="guide_glow_only">仅在凝光视效下生效</string>
     <string name="guide_agreement">协议与声明</string>
-    <string name="guide_meet">认识 SleepDown</string>
+    <string name="guide_meet">认识 NMcake</string>
     <string name="guide_choose_style">选择视觉风格</string>
     <string name="guide_appearance">外观与视图</string>
     <string name="guide_live">通知与实时活动</string>
@@ -195,7 +195,7 @@
     <string name="guide_paste_hint">粘贴口令后可点击底部「识别并预览」，标准分享口令会自动识别</string>
     <string name="guide_code_text">口令或文本导入</string>
     <string name="guide_code_input">课表口令输入框</string>
-    <string name="guide_code_hint">粘贴 SleepDown / WakeUp / 星链分享口令，或直接输入课程信息</string>
+    <string name="guide_code_hint">粘贴 NMcake / WakeUp / 星链分享口令，或直接输入课程信息</string>
     <string name="guide_clear">清空</string>
     <string name="guide_clipboard">从剪贴板粘贴</string>
     <string name="guide_file_import">从文件导入</string>

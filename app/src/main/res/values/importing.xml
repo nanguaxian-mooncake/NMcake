@@ -6,7 +6,7 @@
     <string name="import_preview_action">预览课表</string>
     <string name="import_upload_file_desc">上传文件</string>
     <string name="import_reading_content">正在读取导入内容…</string>
-    <string name="import_regular_hint">支持 SleepDown、WakeUp、星链口令，也可以上传课表文件。</string>
+    <string name="import_regular_hint">支持 NMcake、WakeUp、星链口令，也可以上传课表文件。</string>
 
     <string name="import_manual_title">口令/文件导入</string>
     <string name="import_ics_local_title">ICS 本地导入</string>
@@ -18,9 +18,9 @@
     <string name="import_mode_file">文件上传</string>
     <string name="import_copy_prompt">复制提示词</string>
     <string name="import_clean_format">清理格式</string>
-    <string name="import_paste_placeholder">粘贴 SleepDown 课表口令/短口令、WakeUp/星链口令或 AI 返回内容</string>
+    <string name="import_paste_placeholder">粘贴 NMcake 课表口令/短口令、WakeUp/星链口令或 AI 返回内容</string>
     <string name="import_ics_desc">选择 .ics 日历文件，直接在本机解析课程时间与循环安排并进入预览。</string>
-    <string name="import_file_desc">支持 PDF、图片、表格及常见文档格式；SleepDown 课表文件可免 AI 直接导入。</string>
+    <string name="import_file_desc">支持 PDF、图片、表格及常见文档格式；NMcake 课表文件可免 AI 直接导入。</string>
     <string name="import_selected_file">已选择：%1$s</string>
     <string name="import_recent">最近导入</string>
     <string name="import_no_history">暂无导入记录</string>
@@ -29,7 +29,7 @@
     <string name="import_parse_and_preview">解析并预览</string>
     <string name="import_choose_ics">选择 ICS 文件</string>
     <string name="import_upload_file">上传文件</string>
-    <string name="import_prompt_clipboard_label">SleepDown 课表口令提示词</string>
+    <string name="import_prompt_clipboard_label">NMcake 课表口令提示词</string>
     <string name="import_token_incomplete_title">口令格式不完整</string>
     <string name="import_token_incomplete_message">本地校验无法识别这段口令。是否使用当前配置的 %1$s 整理课程信息后再次导入？</string>
     <string name="import_token_repair_action">交给 AI 整理</string>
@@ -65,24 +65,24 @@
     <string name="import_course_weeks">周次：%1$s · %2$s</string>
     <string name="import_conflict_notice">存在时间冲突：所有课程与原始上课时间都会保留；重叠时段默认优先显示较早开始的课程，其余可点击切换查看。</string>
 
-    <string name="import_script_save_title">保存并上传教务脚本</string>
+    <string name="import_script_save_title">保存教务脚本</string>
     <string name="import_script_school_placeholder">学校全称</string>
-    <string name="import_script_save_message">脚本将保存到我的适配，并上传到 SleepDown。共享时会发送解析脚本、学校、去掉查询参数和片段的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台。请勿在脚本或说明中填写个人信息。</string>
-    <string name="import_script_save_confirm">保存并上传</string>
+    <string name="import_script_save_message">脚本仅保存在本机「我的适配」中，不会上传或共享。请勿在脚本或说明中填写个人信息。</string>
+    <string name="import_script_save_confirm">保存脚本</string>
     <string name="import_script_own_api_title">保存学校导课适配？</string>
-    <string name="import_script_own_api_summary_named">已为「%1$s」生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。</string>
-    <string name="import_script_own_api_summary">已生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。</string>
-    <string name="import_script_own_api_privacy">共享时会发送解析脚本、学校、去掉查询参数和片段的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台。请勿在脚本或说明中填写个人信息。</string>
+    <string name="import_script_own_api_summary_named">已为「%1$s」生成教务导课规则。保存到本机后，下次可一键导入。</string>
+    <string name="import_script_own_api_summary">已生成教务导课规则。保存到本机后，下次可一键导入。</string>
+    <string name="import_script_own_api_privacy">脚本仅保存在本机，不会上传或共享。请勿在脚本或说明中填写个人信息。</string>
     <string name="import_script_save_and_share">保存并共享</string>
-    <string name="import_script_save_local_only">仅存本机</string>
+    <string name="import_script_save_local_only">保存到本机</string>
     <string name="import_script_save_skip">暂不保存</string>
     <string name="import_script_saved_local">教务脚本已保存到我的适配</string>
     <string name="import_script_saved_uploaded">教务脚本已保存并上传</string>
     <string name="import_script_saved_upload_failed">脚本已保存在本机，上传失败</string>
     <string name="import_script_save_failed">教务脚本保存失败</string>
-    <string name="import_script_status_uploaded">已保存并上传</string>
-    <string name="import_script_status_saving">正在保存并上传</string>
-    <string name="import_script_status_retry">重试上传</string>
+    <string name="import_script_status_uploaded">已保存</string>
+    <string name="import_script_status_saving">正在保存</string>
+    <string name="import_script_status_retry">重试保存</string>
 
     <string name="import_badge_ai_generated">AI 生成</string>
     <string name="import_badge_contains_ai">含 AI 生成</string>
@@ -200,7 +200,7 @@
 
     <string name="import_chatgpt_channel">ChatGPT 登录</string>
     <string name="import_chatgpt_title">正在连接 ChatGPT</string>
-    <string name="import_chatgpt_text">请在浏览器中完成授权，完成后返回 SleepDown。</string>
+    <string name="import_chatgpt_text">请在浏览器中完成授权，完成后返回 NMcake。</string>
     <string name="import_chatgpt_cancel">取消登录</string>
 
     <string name="import_history_select_prompt">选择导入记录</string>
@@ -266,8 +266,8 @@
     <string name="import_confirm_send_text">请核对上方内容，确认后才会发送给 AI。</string>
     <string name="import_confirm_send_material">请核对所选材料，确认后才会发送给 AI。</string>
     <string name="import_confirm_send_action">确认发送并解析</string>
-    <string name="import_script_hint_own_api">使用自有接口导入时，保存课表后会询问是否保存本地或上传脚本。</string>
-    <string name="import_script_hint_auto_upload">使用免费 AI 时，保存课表后会自动向 SleepDown 共享解析脚本、学校、处理后的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台，用于完善同校导课库。若不想共享，可改用常规教务导入或自有 API。</string>
+    <string name="import_script_hint_own_api">导入完成后会询问是否将本次教务脚本保存到本机「我的适配」。</string>
+    <string name="import_script_hint_auto_upload">使用免费 AI 时，保存课表后会自动向 NMcake 共享解析脚本、学校、处理后的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台，用于完善同校导课库。若不想共享，可改用常规教务导入或自有 API。</string>
     <string name="import_script_hint_free_blocked">已关闭「自动共享学校导课适配」，当前无法使用免费额度。</string>
 
     <string name="import_capsule_state_desc">输入 %1$s，输出 %2$s tokens；上下文预算 %3$d tokens</string>
@@ -283,8 +283,8 @@
     <string name="import_local_file_prompt">导入这份课表</string>
     <string name="import_local_file_summary">已读取 %1$d 门课程，可先核对或让 AI 修改。</string>
     <string name="import_history_save_failed_read">课表已读取，历史记录保存失败</string>
-    <string name="import_ics_incomplete">SleepDown 日历内容不完整</string>
-    <string name="import_json_parse_failed">SleepDown JSON 解析失败</string>
+    <string name="import_ics_incomplete">NMcake 日历内容不完整</string>
+    <string name="import_json_parse_failed">NMcake JSON 解析失败</string>
     <string name="import_text_extract_failed">文件文字提取失败</string>
     <string name="import_pdf_render_failed">PDF 页面读取失败</string>
     <string name="import_deepseek_no_image">当前 DeepSeek 模型只接收文字。请换用视觉模型或选择 XLSX、CSV 等文字材料。</string>
@@ -325,14 +325,14 @@
     <string name="share_code_failed">短口令生成失败</string>
     <string name="share_json_failed">JSON 文件生成失败</string>
     <string name="share_ics_failed">ICS 文件生成失败</string>
-    <string name="share_code_subject">%1$s - SleepDown 短口令</string>
-    <string name="share_code_body">SleepDown 课表短口令（15 分钟内有效，请在「口令/文件导入」中粘贴）\n%1$s</string>
+    <string name="share_code_subject">%1$s - NMcake 短口令</string>
+    <string name="share_code_body">NMcake 课表短口令（15 分钟内有效，请在「口令/文件导入」中粘贴）\n%1$s</string>
     <string name="share_code_chooser">分享短口令</string>
-    <string name="share_ics_subject">%1$s - SleepDown 课表</string>
-    <string name="share_ics_clip">SleepDown ICS 课表</string>
+    <string name="share_ics_subject">%1$s - NMcake 课表</string>
+    <string name="share_ics_clip">NMcake ICS 课表</string>
     <string name="share_ics_chooser">分享或保存 ICS 课表</string>
-    <string name="share_json_subject">%1$s - SleepDown 课表 JSON</string>
-    <string name="share_json_clip">SleepDown 课表 JSON</string>
+    <string name="share_json_subject">%1$s - NMcake 课表 JSON</string>
+    <string name="share_json_clip">NMcake 课表 JSON</string>
     <string name="share_json_chooser">分享或保存 JSON 课表</string>
 
     <string name="schedule_course_updated">课程已更新</string>

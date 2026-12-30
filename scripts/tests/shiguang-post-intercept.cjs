@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.resolve(__dirname,
-  '../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/shiguang/ShiguangPostInterceptScript.kt'), 'utf8');
+  '../../app/src/main/java/com/nangua/nmcake/feature/importing/shiguang/ShiguangPostInterceptScript.kt'), 'utf8');
 const script = source.match(/= """([\s\S]*?)"""\.trimIndent/)[1];
 const registered = [];
 const sent = [];

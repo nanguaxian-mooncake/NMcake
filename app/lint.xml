@@ -2,6 +2,6 @@
 <lint>
     <issue id="ModifierParameter">
         <!-- Liquid glass slider keeps its Compose modifier signature. -->
-        <ignore path="src/main/java/com/xiaomanjun/sleepdownschedule/glass/components/LiquidSlider.kt" />
+        <ignore path="src/main/java/com/nangua/nmcake/glass/components/LiquidSlider.kt" />
     </issue>
 </lint>

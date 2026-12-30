@@ -29,12 +29,12 @@
     <string name="backup_checking">Checking backup file…</string>
     <string name="backup_open_failed">The system could not open the backup file</string>
     <string name="backup_read_failed">Couldn’t read this backup</string>
-    <string name="backup_read_guidance">It may not be a SleepDown backup, may be incomplete, or may come from an unsupported version. Your data was not changed.</string>
+    <string name="backup_read_guidance">It may not be a NMcake backup, may be incomplete, or may come from an unsupported version. Your data was not changed.</string>
     <string name="backup_restoring">Restoring. Keep the app open…</string>
     <string name="backup_warning_suffix">, with %1$d item(s) to review after restore</string>
     <string name="backup_restore_complete">Restore complete%1$s.</string>
     <string name="backup_restore_failed">Restore did not complete</string>
-    <string name="backup_restore_guidance">Open SleepDown again to check the result. An incomplete restore will continue automatically.</string>
+    <string name="backup_restore_guidance">Open NMcake again to check the result. An incomplete restore will continue automatically.</string>
     <string name="backup_replace_message">This replaces the current schedules, settings and related images and cannot be undone. API keys, login sessions and system permissions are not affected.</string>
     <string name="backup_restore_message">This restores the schedules, settings and images in this backup.</string>
     <string name="backup_replace_title">Replace current data with this backup?</string>
@@ -46,7 +46,7 @@
     <string name="backup_status_attention">Needs attention</string>
     <string name="backup_status_done">Completed</string>
     <string name="backup_source">Backup source</string>
-    <string name="backup_source_summary">SleepDown %1$s, saved %2$s.</string>
+    <string name="backup_source_summary">NMcake %1$s, saved %2$s.</string>
     <string name="backup_schedule_routines">Schedules and routines</string>
     <string name="backup_schedule_routines_summary">%1$d schedule(s), %2$d class(es), %3$d routine(s), %4$d period(s).</string>
     <string name="backup_assistant_widgets">Assistant and widgets</string>

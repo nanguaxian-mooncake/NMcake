@@ -1,10 +1,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">@string/app_product_name</string>
-    <string name="app_product_name">SleepDown Schedule</string>
+    <string name="app_product_name">NMcake Schedule</string>
     <string name="version_welcome_headline">A fresh new look</string>
     <string name="onboarding_welcome_headline">Welcome to</string>
     <string name="version_welcome_continue">Continue</string>
-    <string name="backup_open_with_label">Restore with SleepDown</string>
+    <string name="backup_open_with_label">Restore with NMcake</string>
     <string name="widget_today_courses_description">See today’s classes</string>
     <string name="widget_today_courses_name">Today’s classes</string>
     <string name="widget_today_courses_square_description">See today’s classes (2×2)</string>

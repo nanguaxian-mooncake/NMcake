@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="com.xiaomanjun.sleepdownschedule.permission.COLOROS_COURSE_BRIDGE" />
+    <uses-permission android:name="com.nangua.nmcake.permission.COLOROS_COURSE_BRIDGE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
-        <package android:name="com.xiaomanjun.sleepdownschedule" />
-        <provider android:authorities="com.xiaomanjun.sleepdownschedule.coloros.course" />
+        <package android:name="com.nangua.nmcake" />
+        <provider android:authorities="com.nangua.nmcake.coloros.course" />
     </queries>
 
     <application
@@ -18,7 +18,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <meta-data
-            android:name="com.xiaomanjun.sleepdownschedule.COLOROS_PROXY"
+            android:name="com.nangua.nmcake.COLOROS_PROXY"
             android:value="sleepdown-coloros-proxy-v1" />
 
         <activity

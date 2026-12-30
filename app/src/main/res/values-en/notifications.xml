@@ -11,7 +11,7 @@
     <string name="notification_prepare_todo">Scheduled todo starting soon</string>
     <string name="notification_ai_import_running_channel">AI import status</string>
     <string name="notification_ai_import_result_channel">AI import results</string>
-    <string name="notification_ai_import_title">SleepDown · AI import</string>
+    <string name="notification_ai_import_title">NMcake · AI import</string>
     <string name="notification_ai_import_preparing">Preparing input</string>
     <string name="notification_ai_import_running">AI import in progress</string>
     <string name="notification_ai_import_complete">Schedule parsed · %1$d class(es) found</string>
@@ -88,11 +88,11 @@
     <string name="notification_preview_delivery_failed">Couldn’t send test notification. Try again later.</string>
     <string name="notification_preview_island_privilege">Authorize Shizuku or root for Super Island first</string>
     <string name="notification_preview_island_focus">Allow Focus notifications / Super Island for this app in system settings</string>
-    <string name="notification_course_dnd_rule_name">SleepDown Class DND</string>
+    <string name="notification_course_dnd_rule_name">NMcake Class DND</string>
     <string name="notification_course_dnd_trigger_desc">Controlled from the class Live Update action button</string>
     <string name="notification_course_dnd_state_on">Class DND enabled</string>
     <string name="notification_course_dnd_state_off">Class DND disabled</string>
-    <string name="notification_auto_quiet_rule_name">SleepDown Auto Class Quiet</string>
+    <string name="notification_auto_quiet_rule_name">NMcake Auto Class Quiet</string>
     <string name="notification_auto_quiet_trigger_desc">Turns on automatically during scheduled classes and ends afterward</string>
     <string name="notification_auto_quiet_state_in_class">In class</string>
     <string name="notification_auto_quiet_state_ended">Class ended</string>

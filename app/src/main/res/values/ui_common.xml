@@ -75,7 +75,7 @@
     <string name="ui_ics_parse_error">ICS 解析失败</string>
     <string name="ui_ics_file_error">ICS 文件读取失败</string>
     <string name="ui_enable_daily_ai_title">启用每日免费 AI？</string>
-    <string name="ui_enable_daily_ai_message">SleepDown 为尚未配置自有接口的用户提供每日免费 AI 额度，可用于 AI 助理、AI 对话与 AI 教务导入，可随时在 AI 设置中切换或关闭。</string>
+    <string name="ui_enable_daily_ai_message">NMcake 为尚未配置自有接口的用户提供每日免费 AI 额度，可用于 AI 助理、AI 对话与 AI 教务导入，可随时在 AI 设置中切换或关闭。</string>
     <string name="ui_not_now">暂不启用</string>
     <string name="ui_enable">启用</string>
     <string name="ui_agreement_updated">《%1$s》已更新，请查看并同意后继续使用。</string>
@@ -100,6 +100,8 @@
     <string name="about_website">官方网站</string>
     <string name="about_privacy">隐私政策</string>
     <string name="about_license">使用许可</string>
+    <string name="about_modification_title">修改版声明</string>
+    <string name="about_modification_notice">本项目基于 SleepDown课程表 修改；原作者：xiaomanjun233；原项目：https://github.com/xiaomanjun233/SleepDown-Schedule；本修改版由 南瓜馅月饼 维护：重命名应用、替换图标、独立后端与更新源、适配广东理工职业学院。</string>
     <string name="about_support_developer">支持开发者</string>
     <string name="about_acknowledgements">项目致谢</string>
     <string name="about_tagline">把课程，安排得刚刚好 ·</string>

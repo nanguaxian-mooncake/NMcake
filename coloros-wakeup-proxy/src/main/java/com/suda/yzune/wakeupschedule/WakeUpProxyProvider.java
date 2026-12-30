@@ -22,7 +22,7 @@ import java.util.concurrent.*;
 
 public final class WakeUpProxyProvider extends ContentProvider {
     private static final String TAG = "WakeUpProxyProvider";
-    private static final String SOURCE_PACKAGE = "com.xiaomanjun.sleepdownschedule";
+    private static final String SOURCE_PACKAGE = "com.nangua.nmcake";
     private static final String SOURCE_AUTHORITY = SOURCE_PACKAGE + ".coloros.course";
     private static final Uri REFRESH_URI = Uri.parse("content://com.suda.yzune.wakeupschedule.provider/refresh");
     private static final String[] COLUMNS = {"code", "data"};

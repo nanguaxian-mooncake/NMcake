@@ -1,0 +1,186 @@
+package com.nangua.nmcake.app.ui.home.schedule
+
+import com.nangua.nmcake.R
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.nangua.nmcake.app.ui.home.scene.HomeDetailCapture
+import com.nangua.nmcake.core.ui.interaction.findActivity
+import com.nangua.nmcake.feature.agent.homeCountdownShockwave
+import com.nangua.nmcake.feature.home.HomeSidebarState
+import com.nangua.nmcake.feature.home.ScheduleManagerEntryPill
+import com.nangua.nmcake.feature.schedule.ScheduleShareSource
+import com.nangua.nmcake.feature.schedule.picker.CustomizeUiState
+import com.nangua.nmcake.model.QuickScheduleDraft
+import com.nangua.nmcake.feature.schedule.picker.QuickScheduleSettingsSheets
+import com.nangua.nmcake.feature.schedule.picker.SchedulePickerOverlay
+import com.nangua.nmcake.feature.schedule.picker.SchedulePickerState
+import com.nangua.nmcake.glass.glassBackdropProducer
+import com.nangua.nmcake.model.AppState
+import com.nangua.nmcake.model.ScheduleConfigEntity
+import com.nangua.nmcake.ui.scaffold.settingsVisualConfig
+import com.nangua.nmcake.ui.settings.SleepDownSettingsTheme
+import com.nangua.nmcake.core.ui.overlay.AppOverlayHostContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+internal class HomeQuickSettings {
+    var draft by mutableStateOf<QuickScheduleDraft?>(null)
+    var returnToManager by mutableStateOf(false)
+
+    fun show(next: QuickScheduleDraft?, returnToManager: Boolean = false) {
+        this.returnToManager = returnToManager
+        draft = next
+    }
+}
+
+@Composable
+internal fun HomeQuickSettingsHost(
+    settings: HomeQuickSettings,
+    config: ScheduleConfigEntity,
+    pickerState: SchedulePickerState,
+    pickerSceneBackdrop: LayerBackdrop,
+    chromeBackdrop: Backdrop,
+    capture: HomeDetailCapture,
+    readSavedDraft: (Int) -> QuickScheduleDraft?,
+    onReturnToManager: () -> Unit,
+    onSaveQuickSettings: (QuickScheduleDraft, QuickScheduleDraft, (String?) -> Unit) -> Unit,
+    appScope: CoroutineScope
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    // Overlay content is subcomposed by the host, not at its call site. Preserve the
+    // same overlay/glass CompositionLocals as the root host; otherwise sheet
+    // rows fall back to the default implementation and their dividers become
+    // visible. The host remains a sibling of the backdrop producer, so this does not
+    // reintroduce the former producer/consumer recursion.
+    Box(Modifier.fillMaxSize().then(capture.popupRecorder())) {
+        SleepDownSettingsTheme(settingsVisualConfig(config)) {
+            AppOverlayHostContent()
+            // A fresh, local sheet host is a sibling of every page producer.
+            QuickScheduleSettingsSheets(
+                draft = settings.draft,
+                savedDraft = settings.draft?.let { readSavedDraft(it.scheduleId) },
+                config = config,
+                // The home/chrome producers are siblings below the sheet, so this remains a real
+                // liquid backdrop without ever recording the dialog that consumes it. In particular,
+                // do not restore the former root-level quickSheetBackdrop: it caused the native
+                // RenderThread recursion when the new-schedule sheet opened after Picker exit.
+                backdrop = if (pickerState.overlayVisible) pickerSceneBackdrop else chromeBackdrop,
+                managerScene = if (pickerState.overlayVisible) pickerSceneBackdrop else chromeBackdrop,
+                onDraftChange = { settings.draft = it },
+                onDismiss = { settings.draft = null },
+                onDismissFinished = {
+                    // Direct customization leaves the manager below the sheet. New-schedule setup
+                    // still returns through the existing home-to-picker Morph after its sheet closes.
+                    if (settings.returnToManager && !pickerState.overlayVisible) {
+                        settings.returnToManager = false
+                        pickerState.phase = CustomizeUiState.Home
+                        onReturnToManager()
+                    }
+                },
+                onSave = onSaveQuickSettings,
+                onDetailedSettings = { scheduleId, resolveSourceBounds, sourceWindow, sourceView, saveBeforeOpening ->
+                    val activity = context.findActivity() ?: return@QuickScheduleSettingsSheets
+                    capture.openSettings(
+                        activity, appScope, density, scheduleId, resolveSourceBounds,
+                        sourceWindow, sourceView, saveBeforeOpening
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BoxScope.HomeScheduleManager(
+    showEntry: Boolean,
+    showScheduleEntryPill: Boolean,
+    config: ScheduleConfigEntity,
+    picker: HomeSchedulePicker,
+    pickerState: SchedulePickerState,
+    settings: HomeQuickSettings,
+    homeSidebarState: HomeSidebarState,
+    pickerSceneBackdrop: LayerBackdrop,
+    chromeBackdrop: Backdrop,
+    schedules: State<AppState>,
+    onRenameSchedule: (Int, String) -> Unit,
+    appScope: CoroutineScope
+) {
+    val strings = LocalContext.current.resources
+    val context = LocalContext.current
+    val allSchedulesState by schedules
+    // This control intentionally lives outside the recorded home layer. It can be visible
+    // while the real home is pre-captured without becoming part of its own preview bitmap.
+    if (showEntry) {
+        ScheduleManagerEntryPill(
+            visible = showScheduleEntryPill,
+            backdrop = chromeBackdrop,
+            config = config,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .zIndex(89f)
+                .homeCountdownShockwave(0.85f),
+            onClick = picker::enterCustomizePage,
+            onDismiss = picker::dismissEntry
+        )
+    }
+
+    SchedulePickerOverlay(
+        pickerState = pickerState,
+        allState = allSchedulesState,
+        backdrop = chromeBackdrop,
+        dialogBackdrop = pickerSceneBackdrop,
+        contentStartInset = homeSidebarState.targetContentInset,
+        contentEndInset = homeSidebarState.endInset,
+        contentTopInset = homeSidebarState.targetContentTopInset,
+        onPageSelected = picker::switchPickerSchedule,
+        preparePreviews = picker::preparePreviews,
+        preloadDiskPreviews = picker::preloadDiskSnapshots,
+        onApply = { id -> picker.exitPicker(apply = true, targetOverride = id) },
+        onClose = { picker.exitPicker(apply = false) },
+        onBack = { _ ->
+            picker.exitPicker(apply = false)
+        },
+        onCreate = {
+            picker.create { newId ->
+                settings.show(picker.quickDraftFor(newId), returnToManager = true)
+            }
+        },
+        onShare = share@{ scheduleId, shareType ->
+            val snapshot = allSchedulesState
+            val profile = snapshot.schedules.firstOrNull { it.id == scheduleId }
+            val config = snapshot.allConfigs.firstOrNull { it.id == scheduleId }
+            val periods = snapshot.allPeriods.filter { it.scheduleId == scheduleId }
+            if (!snapshot.loaded || profile == null || config == null || periods.isEmpty()) {
+                android.widget.Toast.makeText(context, strings.getString(R.string.home_not_ready), android.widget.Toast.LENGTH_SHORT).show()
+                return@share
+            }
+            val source = ScheduleShareSource(profile.name, config, periods,
+                snapshot.allCourses.filter { it.scheduleId == scheduleId }, snapshot.timetableCatalog)
+            appScope.launch { source.share(context, shareType) }
+        },
+        onCustomize = { scheduleId ->
+            if (pickerState.phase is CustomizeUiState.Picker) {
+                settings.show(picker.quickDraftFor(scheduleId))
+            }
+        },
+        onRename = onRenameSchedule,
+        onDeleteRequest = picker::delete,
+        // Capture the complete manager (cards, title, indicators and actions) in a producer
+        // that does not contain the later quick-settings sheet consumer.
+        modifier = Modifier.glassBackdropProducer(pickerSceneBackdrop)
+    )
+}

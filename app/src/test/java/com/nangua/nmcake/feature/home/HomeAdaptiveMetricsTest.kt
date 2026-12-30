@@ -1,0 +1,148 @@
+package com.nangua.nmcake.feature.home
+
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.nangua.nmcake.core.ui.chrome.HomeInitialTopInset
+import com.nangua.nmcake.core.ui.chrome.HomeTopOverlayHeight
+import com.nangua.nmcake.feature.home.day.*
+import com.nangua.nmcake.feature.home.overlay.*
+import com.nangua.nmcake.feature.home.week.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import com.nangua.nmcake.core.ui.layout.HomeAdaptiveProfile
+import com.nangua.nmcake.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.nangua.nmcake.core.ui.layout.calculateHomeAdaptiveMetrics
+import com.nangua.nmcake.core.ui.layout.contentRectPx
+
+class HomeAdaptiveMetricsTest {
+    @Test fun sharedMorphArcRetainsPhoneAndTabletWindowBoundaries() {
+        listOf(Triple(393, 852, 48), Triple(599, 300, 48), Triple(600, 600, 44),
+            Triple(600, 599, 40), Triple(800, 1200, 44), Triple(1200, 800, 40)).forEach { (width, height, expected) ->
+            val shared = com.nangua.nmcake.core.ui.interaction.adaptiveMorphArcDp(width, height)
+            assertEquals(expected.dp, shared)
+            assertEquals(shared, calculateHomeAdaptiveMetrics(width, height, 24.dp, 16.dp, 1.3f).animationArc)
+        }
+    }
+
+    @Test
+    fun phoneUsesStableResolutionAwareDayGeometry() {
+        val metrics = calculateHomeAdaptiveMetrics(
+            widthDp = 412,
+            heightDp = 915,
+            safeTop = 24.dp,
+            safeBottom = 24.dp,
+            fontScale = 1f
+        )
+
+        assertEquals(HomeAdaptiveProfile.Phone, metrics.profile)
+        assertFalse(metrics.isLargeScreen)
+        assertEquals(HomeTopOverlayHeight, metrics.topOverlayHeight)
+        assertTrue(metrics.dayContentTopPadding in 104.dp..118.dp)
+        assertTrue(metrics.dayContentTopPadding < HomeInitialTopInset)
+        assertEquals(0.dp, metrics.tabletContentMargin)
+    }
+
+    @Test
+    fun tallerPhoneAddsOnlyASmallBoundedDayOffset() {
+        val short = calculateHomeAdaptiveMetrics(412, 700, 24.dp, 24.dp, 1f)
+        val tall = calculateHomeAdaptiveMetrics(412, 960, 24.dp, 24.dp, 1f)
+
+        assertTrue(tall.dayContentTopPadding > short.dayContentTopPadding)
+        assertTrue(tall.dayContentTopPadding - short.dayContentTopPadding <= 8.dp)
+    }
+
+    @Test
+    fun portraitTabletUsesLargeScreenProfileForTwoPaneSettings() {
+        val metrics = calculateHomeAdaptiveMetrics(
+            widthDp = 800,
+            heightDp = 1280,
+            safeTop = 24.dp,
+            safeBottom = 24.dp,
+            fontScale = 1f
+        )
+
+        assertEquals(HomeAdaptiveProfile.Large, metrics.profile)
+        assertTrue(metrics.isLargeScreen)
+        assertFalse(metrics.isTabletLandscape)
+        assertEquals(20.dp, metrics.tabletContentMargin)
+        assertEquals(0.dp, metrics.daySidePaneWidth)
+    }
+
+    @Test
+    fun expandedLandscapeTabletUsesTwoPaneLayout() {
+        val metrics = calculateHomeAdaptiveMetrics(
+            widthDp = 1280,
+            heightDp = 800,
+            safeTop = 24.dp,
+            safeBottom = 24.dp,
+            fontScale = 1f
+        )
+
+        assertEquals(HomeAdaptiveProfile.TabletLandscape, metrics.profile)
+        assertTrue(metrics.isLargeScreen)
+        assertTrue(metrics.isTabletLandscape)
+        assertTrue(metrics.daySidePaneWidth >= 384.dp)
+        assertTrue(metrics.daySidePaneWidth >= metrics.screenWidth * 0.38f)
+        assertTrue(metrics.tabletContentMargin >= 38.dp)
+        assertTrue(metrics.tabletContentTop < HomeInitialTopInset)
+    }
+
+    @Test
+    fun wideLandscapeWindowUsesTabletNavigationEvenAtCompactHeight() {
+        val metrics = calculateHomeAdaptiveMetrics(
+            widthDp = 900,
+            heightDp = 500,
+            safeTop = 0.dp,
+            safeBottom = 0.dp,
+            fontScale = 1f
+        )
+
+        assertEquals(HomeAdaptiveProfile.TabletLandscape, metrics.profile)
+        assertTrue(metrics.isTabletLandscape)
+    }
+
+    @Test
+    fun phoneOverlayBoundsFollowSafeInsetsAndWindowWidth() {
+        val metrics = calculateHomeAdaptiveMetrics(
+            widthDp = 412,
+            heightDp = 915,
+            safeTop = 24.dp,
+            safeBottom = 28.dp,
+            fontScale = 1f
+        )
+        val root = IntSize(1236, 2745)
+        val bounds = metrics.contentRectPx(root, density = 3f)
+        assertTrue(bounds.left > 30f)
+        assertEquals(96f, bounds.top, 0.01f)
+        assertTrue(bounds.bottom < root.height - 100f)
+    }
+
+    @Test
+    fun weekCardCornersStayFixedOnPhoneAndScaleWithinTabletBounds() {
+        val phone = adaptiveWeekCardCornerRadius(
+            cardWidth = 52.dp,
+            cardHeight = 96.dp,
+            windowWidth = 412.dp,
+            windowHeight = 915.dp
+        )
+        val shortTabletCard = adaptiveWeekCardCornerRadius(
+            cardWidth = 180.dp,
+            cardHeight = 52.dp,
+            windowWidth = 1280.dp,
+            windowHeight = 800.dp
+        )
+        val tallTabletCard = adaptiveWeekCardCornerRadius(
+            cardWidth = 180.dp,
+            cardHeight = 96.dp,
+            windowWidth = 1280.dp,
+            windowHeight = 800.dp
+        )
+
+        assertEquals(8.dp, phone)
+        assertTrue(shortTabletCard >= 10.dp)
+        assertTrue(tallTabletCard > shortTabletCard)
+        assertTrue(tallTabletCard <= 96.dp * 0.34f)
+    }
+}

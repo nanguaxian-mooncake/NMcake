@@ -1,6 +1,0 @@
-package com.xiaomanjun.sleepdownschedule
-
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.ScheduleWidgetProvider
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
-
-class TodayCoursesSquareWidgetProvider : ScheduleWidgetProvider(WidgetAppearanceVariant.COURSES_SQUARE)

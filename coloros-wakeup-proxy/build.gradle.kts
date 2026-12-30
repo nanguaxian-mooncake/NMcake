@@ -7,10 +7,10 @@ fun releaseSecret(propertyName: String, environmentName: String): String? =
         .orElse(providers.environmentVariable(environmentName))
         .orNull
 
-val releaseStoreFilePath = releaseSecret("sleepdown.releaseStoreFile", "SLEEPDOWN_RELEASE_STORE_FILE")
-val releaseStorePassword = releaseSecret("sleepdown.releaseStorePassword", "SLEEPDOWN_RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = releaseSecret("sleepdown.releaseKeyAlias", "SLEEPDOWN_RELEASE_KEY_ALIAS")
-val releaseKeyPassword = releaseSecret("sleepdown.releaseKeyPassword", "SLEEPDOWN_RELEASE_KEY_PASSWORD")
+val releaseStoreFilePath = releaseSecret("nmcake.releaseStoreFile", "NMCAKE_RELEASE_STORE_FILE")
+val releaseStorePassword = releaseSecret("nmcake.releaseStorePassword", "NMCAKE_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = releaseSecret("nmcake.releaseKeyAlias", "NMCAKE_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = releaseSecret("nmcake.releaseKeyPassword", "NMCAKE_RELEASE_KEY_PASSWORD")
 val hasReleaseSigning = listOf(
     releaseStoreFilePath,
     releaseStorePassword,
@@ -64,8 +64,8 @@ tasks.configureEach {
     if (name.matches(Regex("(assemble|bundle|package).*Release$"))) {
         doFirst {
             check(hasReleaseSigning) {
-                "SleepDown release signing is missing. Configure the shared sleepdown.release* properties " +
-                    "or matching SLEEPDOWN_RELEASE_* environment variables."
+                "NMcake release signing is missing. Configure the shared nmcake.release* properties " +
+                    "or matching NMCAKE_RELEASE_* environment variables."
             }
         }
     }

@@ -7,7 +7,7 @@ plugins {
 
 @Suppress("UnstableApiUsage")
 android {
-    namespace = "com.xiaomanjun.sleepdownschedule.benchmark.test"
+    namespace = "com.nangua.nmcake.benchmark.test"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

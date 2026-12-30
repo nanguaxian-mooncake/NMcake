@@ -1,0 +1,20 @@
+package com.nangua.nmcake.feature.widget.providers
+
+import android.content.Intent
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WidgetRefreshActionTest {
+    @Test
+    fun refreshesAfterClockOrTimezoneChanges() {
+        assertTrue(WidgetUpdates.isRefreshAction(Intent.ACTION_DATE_CHANGED))
+        assertTrue(WidgetUpdates.isRefreshAction(Intent.ACTION_TIME_CHANGED))
+        assertTrue(WidgetUpdates.isRefreshAction(Intent.ACTION_TIMEZONE_CHANGED))
+    }
+
+    @Test
+    fun ignoresUnrelatedBroadcasts() {
+        assertFalse(WidgetUpdates.isRefreshAction(Intent.ACTION_AIRPLANE_MODE_CHANGED))
+    }
+}

@@ -14,12 +14,11 @@ fun releaseSecret(propertyName: String, environmentName: String): String? =
         .orElse(providers.environmentVariable(environmentName))
         .orNull
 
-val releaseStoreFilePath = releaseSecret("sleepdown.releaseStoreFile", "SLEEPDOWN_RELEASE_STORE_FILE")
-val releaseStorePassword = releaseSecret("sleepdown.releaseStorePassword", "SLEEPDOWN_RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = releaseSecret("sleepdown.releaseKeyAlias", "SLEEPDOWN_RELEASE_KEY_ALIAS")
-val releaseKeyPassword = releaseSecret("sleepdown.releaseKeyPassword", "SLEEPDOWN_RELEASE_KEY_PASSWORD")
-val remoteConfigSecret = releaseSecret("sleepdown.remoteConfigSecret", "SLEEPDOWN_REMOTE_CONFIG_SECRET").orEmpty()
-val sleepDownVersionName = "2.1.4"
+val releaseStoreFilePath = releaseSecret("nmcake.releaseStoreFile", "NMCAKE_RELEASE_STORE_FILE")
+val releaseStorePassword = releaseSecret("nmcake.releaseStorePassword", "NMCAKE_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = releaseSecret("nmcake.releaseKeyAlias", "NMCAKE_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = releaseSecret("nmcake.releaseKeyPassword", "NMCAKE_RELEASE_KEY_PASSWORD")
+val nmcakeVersionName = "1.0.0"
 val skipReleaseResourceShrink = providers.gradleProperty("sleepdown.skipReleaseResourceShrink")
     .map(String::toBoolean)
     .getOrElse(false)
@@ -34,7 +33,7 @@ val hasReleaseSigning = listOf(
 
 @Suppress("UnstableApiUsage")
 android {
-    namespace = "com.xiaomanjun.sleepdownschedule"
+    namespace = "com.nangua.nmcake"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -81,13 +80,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.xiaomanjun.sleepdownschedule"
+        applicationId = "com.nangua.nmcake"
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
-        versionName = sleepDownVersionName
+        versionCode = 1
+        versionName = nmcakeVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "SLEEPDOWN_API_BASE_URL", "\"https://api.sleepdownschedule.cn\"")
+        buildConfigField("String", "SLEEPDOWN_API_BASE_URL", "\"https://nmcake.pwapi.cn\"")
         // Single unified release channel: all capabilities are enabled by default and gate on device support.
         buildConfigField("boolean", "SLEEPDOWN_EXPERIMENTAL_FEATURES", "true")
         buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_TEST",
@@ -123,8 +122,6 @@ android {
             buildConfigField("boolean", "SLEEPDOWN_LOCAL_EDU_TEST", (eduAdapterTestAssets != null).toString())
             if (eduAdapterTestAssets != null) versionNameSuffix = "-edu-test"
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "SLEEPDOWN_REMOTE_CONFIG_SECRET", "\"\"")
-            buildConfigField("boolean", "SLEEPDOWN_REMOTE_AI_ENABLED", "false")
         }
         getByName("release") {
             isMinifyEnabled = true
@@ -134,8 +131,6 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.findByName("release")
-            buildConfigField("String", "SLEEPDOWN_REMOTE_CONFIG_SECRET", "\"$remoteConfigSecret\"")
-            buildConfigField("boolean", "SLEEPDOWN_REMOTE_AI_ENABLED", remoteConfigSecret.isNotBlank().toString())
         }
         create("benchmark") {
             initWith(getByName("release"))
@@ -166,9 +161,9 @@ tasks.configureEach {
     if (createsReleaseArtifact) {
         doFirst {
             check(hasReleaseSigning) {
-                "SleepDown release signing is missing. Configure sleepdown.releaseStoreFile, " +
-                    "sleepdown.releaseStorePassword, sleepdown.releaseKeyAlias and " +
-                    "sleepdown.releaseKeyPassword (or the matching SLEEPDOWN_RELEASE_* environment variables)."
+                "NMcake release signing is missing. Configure nmcake.releaseStoreFile, " +
+                    "nmcake.releaseStorePassword, nmcake.releaseKeyAlias and " +
+                    "nmcake.releaseKeyPassword (or the matching NMCAKE_RELEASE_* environment variables)."
             }
         }
     }

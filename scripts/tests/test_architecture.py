@@ -38,33 +38,33 @@ class ArchitectureTest(unittest.TestCase):
             base = root / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
             base.mkdir(parents=True)
             (base / "Compat.kt").write_text(
-                'typealias Screen = com.xiaomanjun.sleepdownschedule.feature.home.Screen\n'
-                'typealias Chained = com.xiaomanjun.sleepdownschedule.Screen\n'
-                'typealias Model = com.xiaomanjun.sleepdownschedule.model.Value\n'
-                'typealias Loop = com.xiaomanjun.sleepdownschedule.Loop\n', encoding="utf-8")
+                'typealias Screen = com.nangua.nmcake.feature.home.Screen\n'
+                'typealias Chained = com.nangua.nmcake.Screen\n'
+                'typealias Model = com.nangua.nmcake.model.Value\n'
+                'typealias Loop = com.nangua.nmcake.Loop\n', encoding="utf-8")
             (base / "core").mkdir()
             (base / "core/Sample.kt").write_text(references, encoding="utf-8")
             return architecture.scan(root)[0]
 
     def test_root_alias_import_and_qualified_usage_cannot_hide_a_feature_dependency(self):
-        for reference in ['import com.xiaomanjun.sleepdownschedule.Screen as Renamed',
-                          'val screen: com.xiaomanjun.sleepdownschedule.Chained? = null']:
+        for reference in ['import com.nangua.nmcake.Screen as Renamed',
+                          'val screen: com.nangua.nmcake.Chained? = null']:
             with self.subTest(reference=reference):
                 errors = architecture.assess(self.scan_alias_fixture(reference))
                 self.assertTrue(any('core -> feature.home' in error for error in errors))
 
     def test_root_wildcard_resolves_used_aliases_and_alias_chains(self):
-        deps = self.scan_alias_fixture('import com.xiaomanjun.sleepdownschedule.*\nval screen: Chained? = null')
+        deps = self.scan_alias_fixture('import com.nangua.nmcake.*\nval screen: Chained? = null')
         self.assertEqual({"feature.home"}, {item.target for item in deps if item.source == "core"})
 
     def test_unused_aliases_and_masked_names_do_not_add_dependencies(self):
-        deps = self.scan_alias_fixture('import com.xiaomanjun.sleepdownschedule.*\n'
+        deps = self.scan_alias_fixture('import com.nangua.nmcake.*\n'
             '// Screen Chained\nval name = "Screen"\nval data: Model? = null')
         self.assertEqual({"model"}, {item.target for item in deps if item.source == "core"})
         self.assertEqual([], architecture.assess(deps))
 
     def test_cyclic_aliases_terminate_without_inventing_a_target(self):
-        deps = self.scan_alias_fixture('import com.xiaomanjun.sleepdownschedule.Loop\nval value: Loop? = null')
+        deps = self.scan_alias_fixture('import com.nangua.nmcake.Loop\nval value: Loop? = null')
         self.assertEqual([], [item for item in deps if item.source == "core"])
 
     def test_published_root_types_resolve_to_their_own_layers(self):
@@ -184,7 +184,7 @@ class ArchitectureTest(unittest.TestCase):
                          architecture.cyclic_edges(deps))
 
     def test_wildcard_component_import_in_core_is_rejected(self):
-        refs = self.scan_alias_fixture("import com.xiaomanjun.sleepdownschedule.ui.settings.*")
+        refs = self.scan_alias_fixture("import com.nangua.nmcake.ui.settings.*")
         self.assertIn("core -> ui", architecture.assess(refs)[0])
 
     def test_only_rendering_layers_own_raw_backdrop_creation_and_drawing(self):
@@ -230,11 +230,11 @@ class ArchitectureTest(unittest.TestCase):
                 self.assertTrue(architecture.assess([self.dependency("core", "glass", path)]))
 
     def test_literals_and_nested_comments_are_masked_without_changing_line_numbers(self):
-        sample = '\n'.join(['// com.xiaomanjun.sleepdownschedule.app.Fake',
-            '/* outer /* nested */ com.xiaomanjun.sleepdownschedule.app.Fake */',
-            'val text = "https://example.com/com.xiaomanjun.sleepdownschedule.app.Fake"',
-            'val raw = """com.xiaomanjun.sleepdownschedule.feature.home.Fake"""',
-            'import com.xiaomanjun.sleepdownschedule.domain.schedule.Real as Alias'])
+        sample = '\n'.join(['// com.nangua.nmcake.app.Fake',
+            '/* outer /* nested */ com.nangua.nmcake.app.Fake */',
+            'val text = "https://example.com/com.nangua.nmcake.app.Fake"',
+            'val raw = """com.nangua.nmcake.feature.home.Fake"""',
+            'import com.nangua.nmcake.domain.schedule.Real as Alias'])
         code = architecture.code_only(sample)
         matches = list(architecture.REFERENCE.finditer(code))
         self.assertEqual(1, len(matches))
@@ -248,8 +248,8 @@ class ArchitectureTest(unittest.TestCase):
                                                     ("release", "kotlin", "kt"), ("test", "java", "kt")]:
                 path = root / "app/src" / source_set / language / architecture.PACKAGE.replace('.', '/') / "core" / f"Sample.{extension}"
                 path.parent.mkdir(parents=True)
-                path.write_text('import com.xiaomanjun.sleepdownschedule.feature.home.*\n'
-                                'val direct = com.xiaomanjun.sleepdownschedule.app.state.Value\n', encoding="utf-8")
+                path.write_text('import com.nangua.nmcake.feature.home.*\n'
+                                'val direct = com.nangua.nmcake.app.state.Value\n', encoding="utf-8")
             dependencies, checked = architecture.scan(root)
             self.assertEqual(3, checked)
             self.assertEqual(6, len(dependencies))

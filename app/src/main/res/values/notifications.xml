@@ -11,7 +11,7 @@
     <string name="notification_prepare_todo">请按时处理此待办</string>
     <string name="notification_ai_import_running_channel">AI 导入运行状态</string>
     <string name="notification_ai_import_result_channel">AI 导入结果</string>
-    <string name="notification_ai_import_title">SleepDown · AI 导入</string>
+    <string name="notification_ai_import_title">NMcake · AI 导入</string>
     <string name="notification_ai_import_preparing">正在整理输入</string>
     <string name="notification_ai_import_running">AI 导入中</string>
     <string name="notification_ai_import_complete">课表解析完成 · 发现 %1$d 门课程</string>
@@ -88,11 +88,11 @@
     <string name="notification_preview_delivery_failed">测试通知发送失败，请稍后重试</string>
     <string name="notification_preview_island_privilege">请先为超级岛授权 Shizuku 或 Root</string>
     <string name="notification_preview_island_focus">请在系统通知设置中允许本应用的焦点通知／超级岛</string>
-    <string name="notification_course_dnd_rule_name">SleepDown 课程勿扰</string>
+    <string name="notification_course_dnd_rule_name">NMcake 课程勿扰</string>
     <string name="notification_course_dnd_trigger_desc">由课程实时活动按钮控制</string>
     <string name="notification_course_dnd_state_on">课程勿扰已开启</string>
     <string name="notification_course_dnd_state_off">课程勿扰已关闭</string>
-    <string name="notification_auto_quiet_rule_name">SleepDown 自动课程勿扰</string>
+    <string name="notification_auto_quiet_rule_name">NMcake 自动课程勿扰</string>
     <string name="notification_auto_quiet_trigger_desc">按当前课表的上课时间自动开启，下课后自动结束</string>
     <string name="notification_auto_quiet_state_in_class">正在上课</string>
     <string name="notification_auto_quiet_state_ended">课程已结束</string>

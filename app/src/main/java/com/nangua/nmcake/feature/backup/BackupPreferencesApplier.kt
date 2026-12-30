@@ -1,0 +1,46 @@
+package com.nangua.nmcake.feature.backup
+
+import com.nangua.nmcake.feature.importing.AiImportHistoryStore
+
+import com.nangua.nmcake.*
+import com.nangua.nmcake.feature.agent.*
+
+import com.nangua.nmcake.core.identity.AppIconManager
+
+import android.content.Context
+import java.io.File
+import com.nangua.nmcake.data.preferences.DayAgentPreferences
+import com.nangua.nmcake.feature.ai.provider.AiImportSettingsStore
+
+/** Applies only the protocol's non-secret preference whitelist after the Room commit. */
+object BackupPreferencesApplier {
+    fun apply(
+        context: Context,
+        preferences: BackupPreferences,
+        scheduleRoomIdsByStableId: Map<String, Int>,
+        finalAssetFilesById: Map<String, File>
+    ) {
+        preferences.materialLevel?.let {
+            com.nangua.nmcake.core.performance.AppMaterialPreferences.setLevel(context,
+                com.nangua.nmcake.core.performance.restoredMaterialLevel(
+                    com.nangua.nmcake.core.performance.AppMaterialPreferences.level,
+                    com.nangua.nmcake.core.performance.AppMaterialLevel.valueOf(it)))
+        }
+        preferences.appIcon?.let { AppIconManager.applyBackupPreferences(context, it) }
+        preferences.dayAgent?.let {
+            DayAgentPreferences.applyBackupPreferences(context, it, scheduleRoomIdsByStableId)
+        }
+        preferences.aiImport?.let { AiImportSettingsStore.applyBackupPreferences(context, it) }
+        // Scheme preferences from older backups are imported with the Room transaction. Replaying
+        // preference finalization must not merge a second copy or resurrect removed schemes.
+        preferences.courseQuietSettings?.let {
+            com.nangua.nmcake.feature.reminder.CourseQuietPreferences.write(context, it)
+        }
+        AiImportHistoryStore.applyBackup(
+            context = context,
+            entries = preferences.aiImportHistory,
+            contextFilesByAssetId = finalAssetFilesById,
+            retentionDays = preferences.aiImportHistoryRetentionDays
+        )
+    }
+}

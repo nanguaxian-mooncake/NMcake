@@ -1,0 +1,658 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
+package com.nangua.nmcake.feature.home.overlay
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import com.nangua.nmcake.transition.legacy.AnchoredPanelMotion
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.motionEventSpy
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.sleepdown.backdrop.Backdrop
+import com.nangua.nmcake.glass.components.liquidButtonVisualTransform
+import com.nangua.nmcake.glass.components.InteractiveHighlight
+import com.kyant.shapes.RoundedRectangle
+import com.nangua.nmcake.*
+import com.nangua.nmcake.core.ui.chrome.LiquidChrome
+import com.nangua.nmcake.core.ui.chrome.homeChromeBlur
+import com.nangua.nmcake.core.ui.designsystem.AddMenuAction
+import com.nangua.nmcake.core.ui.designsystem.NativeMenuSurfaceRequest
+import com.nangua.nmcake.core.ui.material.LocalHomeMaterialStyle
+import com.nangua.nmcake.feature.home.*
+import com.nangua.nmcake.glass.liquidMenuGlass
+import com.nangua.nmcake.core.ui.material.LocalVisualEffects
+import com.nangua.nmcake.glass.ui.*
+import com.nangua.nmcake.model.HomeMode
+import com.nangua.nmcake.transition.legacy.*
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import com.nangua.nmcake.core.ui.interaction.morphDismissSwipe
+import com.nangua.nmcake.core.ui.layout.HomeAdaptiveMetrics
+
+@Composable
+internal fun HomeAnchoredMorphOverlayHost(
+    request: HomeAnchoredOverlayRequest?,
+    motionState: HomeAnchoredMorphState,
+    backdrop: Backdrop?,
+    config: ScheduleConfigEntity,
+    addActions: List<AddMenuAction>,
+    homeMode: HomeMode,
+    onHomeModeChange: (HomeMode) -> Unit,
+    adaptiveMetrics: HomeAdaptiveMetrics,
+    modifier: Modifier = Modifier,
+    showModeSwitch: Boolean = true,
+    awaitOpeningGate: suspend () -> Unit = {},
+    onDismissRequest: () -> Unit,
+    onAddMenuBoundsChanged: (Rect) -> Unit = {},
+    suppressClose: Boolean = false,
+    onSilentDisposed: () -> Unit = {},
+    personalizePreviewProgress: Float = 0f,
+    sourceContent: @Composable BoxScope.(HomeAnchoredOverlayKind, Modifier) -> Unit,
+    personalizeContent: @Composable (Modifier) -> Unit
+) {
+    val useGlow = LocalVisualEffects.current.usesGlowMaterials
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var renderedRequest by remember { mutableStateOf<HomeAnchoredOverlayRequest?>(null) }
+    var panelLayout by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
+    val addMenuSurfacePrepared = remember { AtomicBoolean(false) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    val latestOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val latestOnAddMenuBoundsChanged by rememberUpdatedState(onAddMenuBoundsChanged)
+    val latestOnSilentDisposed by rememberUpdatedState(onSilentDisposed)
+    val latestAwaitOpeningGate by rememberUpdatedState(awaitOpeningGate)
+
+    LaunchedEffect(request, adaptiveMetrics.profile) {
+        if (request != null) {
+            val resuming = renderedRequest?.kind == request.kind &&
+                motionState.phase == HomeAnchoredOverlayPhase.Closing
+            if (!resuming) {
+                motionState.retarget.reset()
+                motionState.backgroundRetarget.reset()
+                val layout = if (request.kind == HomeAnchoredOverlayKind.Personalize) {
+                    CompletableDeferred<Unit>()
+                } else null
+                panelLayout = layout
+                renderedRequest = request
+                addMenuSurfacePrepared.set(false)
+                motionState.menuMotion = if (useGlow) HomeMenuMotion.Glow else HomeMenuMotion.Liquid
+                motionState.renderedKind = request.kind
+                motionState.phase = HomeAnchoredOverlayPhase.Preparing
+                motionState.progress.snapTo(0f)
+                motionState.backgroundZoom.snapTo(1f)
+                var waitedFrames = 0
+                while (waitedFrames < 12 && (rootSize.width <= 0 || rootSize.height <= 0)) {
+                    withFrameNanos { }
+                    waitedFrames++
+                }
+                latestAwaitOpeningGate()
+                layout?.await()
+                if (request.kind == HomeAnchoredOverlayKind.Add) {
+                    // Prepare the retained panel before the first visible motion frame.
+                    var surfaceFrames = 0
+                    while (!addMenuSurfacePrepared.get() && surfaceFrames < 3) {
+                        withFrameNanos { }
+                        surfaceFrames++
+                    }
+                }
+            }
+            motionState.phase = HomeAnchoredOverlayPhase.Opening
+            val personalizing = request.kind == HomeAnchoredOverlayKind.Personalize
+            coroutineScope {
+                launch {
+                    motionState.retarget.animate(motionState.progress, 1f,
+                        if (personalizing) AnchoredPanelMotion.OpenDurationMillis else motionState.menuMotion.openMillis,
+                        continuation = motionState.curveContinuity.takeUnless { personalizing })
+                }
+                if (personalizing && !adaptiveMetrics.isLargeScreen) {
+                    launch {
+                        motionState.backgroundRetarget.animate(motionState.backgroundZoom, HomeAnchoredMorphBackgroundScale,
+                            AnchoredPanelMotion.OpenDurationMillis, FastOutSlowInEasing)
+                    }
+                }
+            }
+            motionState.phase = HomeAnchoredOverlayPhase.Open
+        } else if (renderedRequest != null) {
+            val personalizing = renderedRequest?.kind == HomeAnchoredOverlayKind.Personalize
+            if (personalizing) {
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
+            }
+            if (suppressClose) {
+                motionState.retarget.reset()
+                motionState.backgroundRetarget.reset()
+                // Silent cleanup: the destination owns the button return. Dispose this hidden
+                // first-level menu without playing a second visible Close or follow-through.
+                motionState.progress.snapTo(0f)
+                motionState.backgroundZoom.snapTo(1f)
+                motionState.phase = HomeAnchoredOverlayPhase.Disposing
+                renderedRequest = null
+                panelLayout = null
+                motionState.renderedKind = null
+                motionState.phase = HomeAnchoredOverlayPhase.Idle
+                latestOnSilentDisposed()
+            } else {
+                motionState.phase = HomeAnchoredOverlayPhase.Closing
+                coroutineScope {
+                    launch {
+                        motionState.retarget.animate(motionState.progress, 0f,
+                            if (personalizing) AnchoredPanelMotion.CloseDurationMillis else motionState.menuMotion.closeMillis,
+                            easing = if (personalizing) AnchoredPanelMotion.CloseEasing else LinearEasing,
+                            continuation = motionState.curveContinuity.takeUnless { personalizing })
+                    }
+                    if (motionState.backgroundZoom.value > 1.0001f) {
+                        launch {
+                            motionState.backgroundRetarget.animate(motionState.backgroundZoom, 1f,
+                                AnchoredPanelMotion.CloseDurationMillis, FastOutSlowInEasing)
+                        }
+                    }
+                }
+                motionState.phase = HomeAnchoredOverlayPhase.Disposing
+                renderedRequest = null
+                panelLayout = null
+                motionState.renderedKind = null
+                motionState.phase = HomeAnchoredOverlayPhase.Idle
+            }
+        } else {
+            motionState.progress.snapTo(0f)
+            motionState.backgroundZoom.snapTo(1f)
+            motionState.renderedKind = null
+            motionState.phase = HomeAnchoredOverlayPhase.Idle
+        }
+    }
+
+    val shownRequest = renderedRequest ?: request
+    BackHandler(enabled = request != null) {
+        latestOnDismissRequest()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { rootSize = it }
+            .morphDismissSwipe(request != null && motionState.phase != HomeAnchoredOverlayPhase.Open) {
+                latestOnDismissRequest()
+            }
+    ) {
+        val shown = shownRequest ?: return@Box
+        if (rootSize.width <= 0 || rootSize.height <= 0) return@Box
+
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val actionItemHeight = HomeAddMenuActionItemHeightDp.dp
+        val targetCorner = HomeAddMenuTargetCornerDp * density.density
+        val targetRect = remember(
+            shown.kind,
+            shown.sourceBoundsInRoot,
+            rootSize,
+            density.density,
+            addActions.size,
+            adaptiveMetrics,
+            showModeSwitch,
+            actionItemHeight
+        ) {
+            when (shown.kind) {
+                HomeAnchoredOverlayKind.Add -> homeAddMenuTargetRect(
+                    source = shown.sourceBoundsInRoot,
+                    rootSize = rootSize,
+                    density = density.density,
+                    actionCount = addActions.size,
+                    adaptiveMetrics = adaptiveMetrics,
+                    showModeSwitch = showModeSwitch,
+                    actionItemHeightDp = actionItemHeight.value
+                )
+                HomeAnchoredOverlayKind.Personalize -> homePersonalizeTargetRect(
+                    rootSize = rootSize,
+                    density = density.density,
+                    adaptiveMetrics = adaptiveMetrics
+                )
+            }
+        }
+        LaunchedEffect(shown.kind, targetRect) {
+            if (shown.kind == HomeAnchoredOverlayKind.Add) {
+                latestOnAddMenuBoundsChanged(targetRect)
+            }
+        }
+        if (shown.kind == HomeAnchoredOverlayKind.Personalize) {
+            val layout = panelLayout ?: return@Box
+            key(shown, adaptiveMetrics.profile, layout) {
+                HomePersonalizationAnimatedOverlay(
+                    sourceBounds = shown.sourceBoundsInRoot,
+                    sourcePressedScale = shown.sourcePressedScale,
+                    targetRect = targetRect,
+                    maximumArcPx = with(density) { adaptiveMetrics.animationArc.toPx() },
+                    motionState = motionState,
+                    backdrop = backdrop,
+                    config = config,
+                    previewProgress = personalizePreviewProgress,
+                    onContentLaidOut = { layout.complete(Unit) },
+                    onDismissRequest = { latestOnDismissRequest() },
+                    sourceContent = { sourceModifier ->
+                        sourceContent(HomeAnchoredOverlayKind.Personalize, sourceModifier)
+                    },
+                    content = personalizeContent
+                )
+            }
+            return@Box
+        }
+        // Personalize is handled above, so this branch is the Add menu. Keep all animation-tick
+        // reads inside derived state and deferred modifier lambdas instead of recomposing the host.
+        val menuMotion = motionState.menuMotion
+        DisposableEffect(shown.sourceBoundsInRoot, targetRect, motionState, density, targetCorner, menuMotion) {
+            val sampler: (Float, Boolean) -> FloatArray = { p, closing ->
+                menuMotion.frame(shown.sourceBoundsInRoot, targetRect, p, closing,
+                    density.density, targetCorner).curveValues()
+            }
+            motionState.curveContinuity.bind(sampler) { current, closing ->
+                val captured = Rect(current[0], current[1], current[2], current[3])
+                val from = if (closing) shown.sourceBoundsInRoot else captured
+                val to = if (closing) captured else targetRect
+                val frames: (Float) -> FloatArray = { p ->
+                    menuMotion.frame(from, to, p, closing, density.density,
+                        if (closing) current[4] else targetCorner).curveValues()
+                }
+                frames
+            }
+            onDispose { motionState.curveContinuity.unbind(sampler) }
+        }
+        val dropFrame = remember(shown.sourceBoundsInRoot, targetRect, motionState, density, targetCorner, menuMotion) {
+            derivedStateOf {
+                menuMotion.frame(
+                    source = shown.sourceBoundsInRoot,
+                    target = targetRect,
+                    progress = motionState.progress.value,
+                    closing = motionState.phase == HomeAnchoredOverlayPhase.Closing,
+                    density = density.density, targetCorner = targetCorner
+                ).withCurveContinuity(motionState.curveContinuity, motionState.progress.value)
+            }
+        }
+        val geometry = remember(dropFrame) { derivedStateOf {
+            val frame = dropFrame.value
+            HomeAnchoredMorphGeometry(
+                rect = frame.glass.drop, cornerRadiusPx = frame.glass.dropRadius,
+                sourceAlpha = frame.sourceAlpha,
+                sourceScale = minOf(frame.glass.drop.width / shown.sourceBoundsInRoot.width,
+                    frame.glass.drop.height / shown.sourceBoundsInRoot.height).coerceIn(0f, 1.04f),
+                surfaceAlpha = 1f, contentAlpha = frame.contentAlpha,
+                expansionProgress = motionState.progress.value, pathProgress = motionState.progress.value
+            )
+        } }
+        val shape = remember(dropFrame) {
+            com.nangua.nmcake.glass.GlassDropletContentShape { dropFrame.value.glass }
+        }
+        val settledSurfaceShape = remember(targetCorner, density) {
+            RoundedRectangle(with(density) { targetCorner.toDp() })
+        }
+        val nativeMenuTouch = remember(shown) {
+            com.nangua.nmcake.core.ui.designsystem.NativeMenuTouchSource()
+        }
+        fun forwardMenuLight(event: android.view.MotionEvent) {
+            if (motionState.phase == HomeAnchoredOverlayPhase.Opening ||
+                motionState.phase == HomeAnchoredOverlayPhase.Open) nativeMenuTouch.dispatch(event)
+        }
+        val sourcePressedScale = shown.sourcePressedScale.coerceIn(1f, 1.16f)
+        val menuInteractionScope = rememberCoroutineScope()
+        val latestMenuOpen = rememberUpdatedState(motionState.phase == HomeAnchoredOverlayPhase.Open)
+        val menuInteraction = remember(menuInteractionScope) {
+            InteractiveHighlight(
+                animationScope = menuInteractionScope,
+                acceptsGesture = { _, _ -> latestMenuOpen.value }
+            )
+        }
+        val maxContentBlurPx = with(density) { 5.dp.toPx() }
+        var outsideDragHighlightedIndex by remember(shown.kind) { mutableIntStateOf(-1) }
+        val outsideDragHaptic = LocalHapticFeedback.current
+        val menuContentTopPaddingPx = with(density) { HomeAddMenuContentTopPaddingDp.dp.toPx() }
+        val menuContentHorizontalPaddingPx = with(density) {
+            (HomeAddMenuConcentricInsetDp - HomeAddMenuActionColumnInsetDp).dp.toPx()
+        }
+        val menuModeHeightPx = with(density) { if (showModeSwitch) HomeAddMenuModeHeightDp.dp.toPx() else 0f }
+        val menuActionTopPx = with(density) {
+            (if (!showModeSwitch) 0f else (
+                HomeAddMenuModeHeightDp + HomeAddMenuSectionGapDp * 2f +
+                    HomeAddMenuDividerHeightDp
+                )).dp.toPx()
+        }
+        val menuActionStepPx = with(density) {
+            (actionItemHeight + HomeAddMenuActionGapDp.dp).toPx()
+        }
+
+        fun targetMenuPosition(rootPosition: Offset): Offset? {
+            val rect = geometry.value.rect
+            if (!rect.contains(rootPosition) || rect.width <= 1f || rect.height <= 1f) return null
+            return Offset(
+                x = (rootPosition.x - rect.left) / rect.width * targetRect.width,
+                y = (rootPosition.y - rect.top) / rect.height * targetRect.height
+            )
+        }
+
+        fun outsideDragActionIndex(rootPosition: Offset): Int {
+            val targetPosition = targetMenuPosition(rootPosition) ?: return -1
+            val innerY = targetPosition.y - menuContentTopPaddingPx
+            // The divider/section spacing is visual only. Fold its hit area into the
+            // nearest action so sliding through them never drops gesture ownership. In particular,
+            // the full strip below the mode switch belongs to the first action.
+            return homeAddMenuHitIndex(
+                y = innerY,
+                modeHeight = menuModeHeightPx,
+                actionTop = menuActionTopPx,
+                actionStep = menuActionStepPx,
+                actionCount = addActions.size
+            )
+        }
+
+        val outsideToMenuGesture = Modifier.pointerInput(addActions, homeMode, shown.kind, showModeSwitch) {
+            awaitEachGesture {
+                val down = awaitFirstDown(
+                    requireUnconsumed = false,
+                    pass = PointerEventPass.Initial
+                )
+                down.consume()
+                val downPosition = down.position
+                var lastPosition = downPosition
+                var enteredMenu = false
+                var completedNormally = false
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.singleOrNull()?.takeIf { it.id == down.id } ?: break
+                        if (!change.pressed) completedNormally = event.isMenuRelease(change)
+                        change.consume()
+                        lastPosition = change.position
+                        val inside = targetMenuPosition(lastPosition) != null
+                        enteredMenu = enteredMenu || inside
+                        val nextIndex = outsideDragActionIndex(lastPosition)
+                        if (nextIndex != outsideDragHighlightedIndex) {
+                            outsideDragHighlightedIndex = nextIndex
+                            if (nextIndex in addActions.indices) {
+                                outsideDragHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        }
+                        if (!change.pressed) break
+                    }
+                } finally {
+                    val targetPosition = targetMenuPosition(lastPosition)
+                    val selectedIndex = outsideDragHighlightedIndex
+                    outsideDragHighlightedIndex = -1
+                    if (completedNormally && targetPosition != null) {
+                        val innerX = targetPosition.x - menuContentHorizontalPaddingPx
+                        val innerY = targetPosition.y - menuContentTopPaddingPx
+                        if (showModeSwitch && innerY in 0f..menuModeHeightPx) {
+                            val innerWidth = targetRect.width - menuContentHorizontalPaddingPx * 2f
+                            val targetMode = HomeMode.entries[
+                                ((innerX / innerWidth) * HomeMode.entries.size)
+                                    .toInt()
+                                    .coerceIn(HomeMode.entries.indices)
+                            ]
+                            if (targetMode != homeMode) {
+                                outsideDragHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onHomeModeChange(targetMode)
+                            }
+                        } else if (selectedIndex in addActions.indices) {
+                            addActions[selectedIndex].onClick()
+                        }
+                    } else if (completedNormally && !enteredMenu) {
+                        val dx = lastPosition.x - downPosition.x
+                        val dy = lastPosition.y - downPosition.y
+                        val slop = viewConfiguration.touchSlop
+                        if (dx * dx + dy * dy <= slop * slop) latestOnDismissRequest()
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(outsideToMenuGesture)
+                .motionEventSpy(::forwardMenuLight)
+        )
+
+        val nativeMenuSurface = homeMenuSurfaceRenderer()
+        val nativeMenuMotion = remember(shown) {
+            com.nangua.nmcake.core.ui.designsystem.NativeMenuMotion()
+        }
+        LaunchedEffect(motionState.phase) {
+            if (motionState.phase != HomeAnchoredOverlayPhase.Open) {
+                val now = android.os.SystemClock.uptimeMillis()
+                val cancel = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                try {
+                    nativeMenuMotion.onTouch?.invoke(cancel)
+                    if (motionState.phase != HomeAnchoredOverlayPhase.Opening) nativeMenuTouch.dispatch(cancel)
+                } finally { cancel.recycle() }
+            }
+        }
+        val nativeMovingSurface = nativeMenuSurface?.invoke(
+                NativeMenuSurfaceRequest(
+                com.nangua.nmcake.core.ui.designsystem.NativeMaterialSurfaceRequest(
+                    modifier = Modifier.offset {
+                        val rect = geometry.value.rect
+                        IntOffset(rect.left.roundToInt(), rect.top.roundToInt())
+                    }.layout { measurable, _ ->
+                        val rect = geometry.value.rect
+                        val width = rect.width.roundToInt().coerceAtLeast(1)
+                        val height = rect.height.roundToInt().coerceAtLeast(1)
+                        val child = measurable.measure(Constraints.fixed(width, height))
+                        layout(width, height) { child.place(0, 0) }
+                    }.graphicsLayer {
+                        if (motionState.phase == HomeAnchoredOverlayPhase.Open) nativeMenuMotion.applyTo(this)
+                        this.shape = shape
+                        clip = true
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        alpha = when {
+                            motionState.phase == HomeAnchoredOverlayPhase.Preparing -> 0.001f
+                            else -> 1f - dropFrame.value.sourceAlpha
+                        }
+                    }.drawWithContent { drawContent(); addMenuSurfacePrepared.set(true) },
+                    shape = settledSurfaceShape,
+                    shapeProvider = { RoundedRectangle(with(density) { geometry.value.cornerRadiusPx.toDp() }) },
+                    dark = LocalHomeMaterialStyle.current?.dark ?: !glassUsesLightStyle(config),
+                    followTouch = true, backdrop = backdrop
+                ), neutral = LocalHomeMaterialStyle.current?.weatherMaterial == true,
+                    touchSource = nativeMenuTouch, motion = nativeMenuMotion)
+            ) {} == true
+        val liquidSurface = !nativeMovingSurface && backdrop != null
+        val menuDark = !LocalAdaptiveGlass.current.lightGlass
+        val menuSpotlightInteractive = !nativeMovingSurface &&
+            !com.nangua.nmcake.core.performance.AppMaterialPreferences.effectiveSuperPerformance &&
+            (motionState.phase == HomeAnchoredOverlayPhase.Opening || motionState.phase == HomeAnchoredOverlayPhase.Open)
+        val (menuSpotlightInput, drawMenuSpotlight) = rememberCouiSpotlight(
+            interactive = menuSpotlightInteractive,
+            preset = SpotlightPreset.TranslucentLarge1,
+            dark = menuDark,
+            intensity = if (menuDark) 0.22f else 0.85f,
+            blendMode = if (menuDark) BlendMode.Plus else BlendMode.Overlay,
+        )
+        val menuSurface = if (liquidSurface) {
+            Modifier.liquidMenuGlass(
+                backdrop = requireNotNull(backdrop), shape = shape,
+                geometry = { dropFrame.value.glass }, blend = { dropFrame.value.menuBlend },
+                dark = menuDark, sourceBlur = homeChromeBlur(LiquidChrome.blur, config)
+            ).drawWithContent { drawContent(); addMenuSurfacePrepared.set(true) }
+        } else Modifier
+
+        Box(
+            modifier = Modifier
+                .offset {
+                    val current = geometry.value.rect
+                    IntOffset(
+                        current.left.roundToInt(),
+                        current.top.roundToInt()
+                    )
+                }
+                .then(if (nativeMovingSurface) Modifier else Modifier
+                    .liquidButtonVisualTransform(menuInteraction, pressExpansion = 0.dp, dragExpansion = 20.dp)
+                    .then(menuInteraction.gestureModifier))
+                .then(menuSurface)
+                .then(if (drawMenuSpotlight != null) Modifier.drawWithCache {
+                    val lightClip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+                    onDrawWithContent {
+                        drawContent()
+                        clipPath(lightClip) { drawMenuSpotlight.invoke(this) }
+                    }
+                } else Modifier)
+                .then(menuSpotlightInput)
+                .graphicsLayer {
+                    clip = !liquidSurface && homeAddMenuShellClipEnabled(motionState.phase)
+                    this.shape = shape
+                    if (nativeMovingSurface && motionState.phase == HomeAnchoredOverlayPhase.Open)
+                        nativeMenuMotion.applyTo(this)
+                }
+                .motionEventSpy { event ->
+                    forwardMenuLight(event)
+                    if (nativeMovingSurface && motionState.phase == HomeAnchoredOverlayPhase.Open)
+                        nativeMenuMotion.onTouch?.invoke(event)
+                }
+                .layout { measurable, _ ->
+                    // Measure the heavy glass subtree once at its final target size. The animated
+                    // shell changes its reported size and clips the child around the shell center.
+                    val targetWidth = targetRect.width.roundToInt().coerceAtLeast(1)
+                    val targetHeight = targetRect.height.roundToInt().coerceAtLeast(1)
+                    val placeable = measurable.measure(Constraints.fixed(targetWidth, targetHeight))
+                    val current = geometry.value.rect
+                    val width = current.width.roundToInt().coerceAtLeast(1)
+                    val height = current.height.roundToInt().coerceAtLeast(1)
+                    layout(width, height) {
+                        placeable.place((width - targetWidth) / 2, (height - targetHeight) / 2)
+                    }
+                }
+                .clickable(
+                    interactionSource = remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    },
+                    indication = null,
+                    onClick = {}
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            HomeAddMenuMorphPanel(
+                backdrop = backdrop,
+                config = config,
+                actions = addActions,
+                showModeSwitch = showModeSwitch,
+                actionItemHeight = actionItemHeight,
+                homeMode = homeMode,
+                onHomeModeChange = onHomeModeChange,
+                targetSizeProvider = {
+                    IntSize(targetRect.width.roundToInt(), targetRect.height.roundToInt())
+                },
+                surfaceAlphaProvider = { geometry.value.surfaceAlpha },
+                contentAlphaProvider = { geometry.value.contentAlpha },
+                contentScaleProvider = { dropFrame.value.contentScale },
+                contentOffsetProvider = { dropFrame.value.contentOffset },
+                contentBlurRadiusPxProvider = {
+                    dropFrame.value.motionBlur
+                },
+                externalHighlightedIndex = outsideDragHighlightedIndex,
+                retainSurface = true,
+                externalSurface = nativeMovingSurface || liquidSurface,
+                warmupSurface = motionState.phase == HomeAnchoredOverlayPhase.Preparing,
+                onSurfaceDrawn = { addMenuSurfacePrepared.set(true) },
+                interactive = motionState.phase == HomeAnchoredOverlayPhase.Opening ||
+                    motionState.phase == HomeAnchoredOverlayPhase.Open,
+                shape = settledSurfaceShape,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .requiredSize(
+                        width = with(density) {
+                            (shown.sourceBoundsInRoot.width * sourcePressedScale).toDp()
+                        },
+                        height = with(density) {
+                            (shown.sourceBoundsInRoot.height * sourcePressedScale).toDp()
+                        }
+                    )
+                    .graphicsLayer {
+                        val current = geometry.value
+                        alpha = current.sourceAlpha
+                        scaleX = current.sourceScale
+                        scaleY = current.sourceScale
+                        val sourceContentBlurPx = if (alpha <= .001f) 0f else if (motionState.phase == HomeAnchoredOverlayPhase.Closing) {
+                            maxContentBlurPx * (1f - current.sourceAlpha)
+                        } else maxContentBlurPx * homeMorphSmoothStep(0f, 0.34f, current.pathProgress)
+                        renderEffect = if (sourceContentBlurPx > 0.01f) {
+                            BlurEffect(sourceContentBlurPx, sourceContentBlurPx, TileMode.Clamp)
+                        } else null
+                    }
+                    .clearAndSetSemantics { }
+            ) {
+                sourceContent(shown.kind, Modifier.fillMaxSize())
+            }
+
+            if (motionState.phase != HomeAnchoredOverlayPhase.Opening &&
+                motionState.phase != HomeAnchoredOverlayPhase.Open
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(motionState.phase) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                )
+            }
+        }
+    }
+}

@@ -7,7 +7,7 @@ import org.junit.Test;
 
 public final class WakeUpProxyProviderTest {
     private static final String SELF = "com.suda.yzune.wakeupschedule";
-    private static final String SLEEPDOWN = "com.xiaomanjun.sleepdownschedule";
+    private static final String SLEEPDOWN = "com.nangua.nmcake";
     private static final int USER_APP_UID = 10234;
     private static final int SYSTEM_UID = 1000;
 

@@ -29,12 +29,12 @@
     <string name="backup_checking">正在检查备份文件…</string>
     <string name="backup_open_failed">系统未能打开备份文件</string>
     <string name="backup_read_failed">无法读取这份备份</string>
-    <string name="backup_read_guidance">它可能不是 SleepDown 备份、文件不完整，或来自暂不支持的版本；你现有的数据没有变化</string>
+    <string name="backup_read_guidance">它可能不是 NMcake 备份、文件不完整，或来自暂不支持的版本；你现有的数据没有变化</string>
     <string name="backup_restoring">正在恢复，请不要关闭应用…</string>
     <string name="backup_warning_suffix">，另有 %1$d 项内容需在恢复后核对</string>
     <string name="backup_restore_complete">恢复完成%1$s。</string>
     <string name="backup_restore_failed">恢复没有完成</string>
-    <string name="backup_restore_guidance">请重新打开 SleepDown 查看结果，未完成的恢复会自动继续处理。</string>
+    <string name="backup_restore_guidance">请重新打开 NMcake 查看结果，未完成的恢复会自动继续处理。</string>
     <string name="backup_replace_message">确认后将替换当前课表、设置及相关图片，且无法撤销。API Key、登录状态与系统权限不受影响。</string>
     <string name="backup_restore_message">确认后将把这份备份中的课表、设置与图片恢复到应用。</string>
     <string name="backup_replace_title">要用这份备份替换当前数据吗？</string>
@@ -46,7 +46,7 @@
     <string name="backup_status_attention">需要处理</string>
     <string name="backup_status_done">已完成</string>
     <string name="backup_source">备份来源</string>
-    <string name="backup_source_summary">来自 SleepDown %1$s，保存于 %2$s。</string>
+    <string name="backup_source_summary">来自 NMcake %1$s，保存于 %2$s。</string>
     <string name="backup_schedule_routines">课表与作息</string>
     <string name="backup_schedule_routines_summary">%1$d 份课表、%2$d 门课程、%3$d 套作息，共 %4$d 个节次。</string>
     <string name="backup_assistant_widgets">助理与小组件</string>

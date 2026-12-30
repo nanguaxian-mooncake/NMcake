@@ -1,0 +1,210 @@
+package com.nangua.nmcake.app.ui
+
+import android.os.Bundle
+import com.nangua.nmcake.core.locale.LocalizedActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nangua.nmcake.data.repository.scheduleData
+import com.nangua.nmcake.CourseScheduleTheme
+import com.nangua.nmcake.ImportDraft
+import com.nangua.nmcake.app.state.ScheduleViewModel
+import com.nangua.nmcake.app.state.ScheduleViewModelFactory
+import com.nangua.nmcake.ui.scaffold.DetailActivityScaffold
+import com.nangua.nmcake.ui.scaffold.detailContentTopPadding
+import com.nangua.nmcake.feature.course.editor.MissingCourseScreen
+import com.nangua.nmcake.feature.importing.ConfirmScheduleScreen
+import com.nangua.nmcake.feature.importing.EduImportActivityScreen
+import com.nangua.nmcake.feature.importing.PendingImportSetupStore
+import com.nangua.nmcake.feature.importing.eduAdapterFromIntentKey
+import com.nangua.nmcake.feature.importing.isGeneralEduTool
+import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshScheduleStore
+import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshScheduleCoordinator
+import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshWebSession
+import com.nangua.nmcake.feature.settings.title
+import com.nangua.nmcake.glass.GlassBackdropDomain
+import com.nangua.nmcake.glass.rememberGlassLayerBackdrop
+import com.nangua.nmcake.glass.ui.LocalLegacyProgressiveBlur
+import com.nangua.nmcake.transition.legacy.returnToScheduleHome
+
+@OptIn(ExperimentalMaterial3Api::class)
+open class EduImportActivityHost : LocalizedActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContent {
+            val dataOwner = application.scheduleData
+            val viewModel: ScheduleViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            val scheduleProfiles by viewModel.scheduleProfiles.collectAsStateWithLifecycle()
+            val adapter = remember { eduAdapterFromIntentKey(intent.getStringExtra(EduAdapterExtra)) }
+            val refreshRequest = remember {
+                intent.getBooleanExtra(AutoRefreshWebSession.RestoreSessionExtra, false)
+            }
+            val retainedSession = remember(adapter) {
+                if (adapter != null && refreshRequest) {
+                    AutoRefreshScheduleStore.load(application)?.takeIf {
+                        val binding = intent.getStringExtra(AutoRefreshWebSession.BindingExtra)
+                        it.bindingId != null && it.adapterId == adapter.adapterId &&
+                            (if (binding != null) it.bindingId == binding else it.schoolId == adapter.school.id)
+                    }
+                } else null
+            }
+            val browserAdapter = remember(adapter, retainedSession) {
+                adapter?.copy(importUrl = retainedSession?.authenticatedUrl ?: adapter.importUrl)
+            }
+            var pendingDraft by remember { mutableStateOf<ImportDraft?>(null) }
+            var pendingTarget by remember { mutableStateOf<com.nangua.nmcake.feature.importing.ImportOverwriteTarget?>(null) }
+            var submitting by remember { mutableStateOf(false) }
+            var saveError by remember { mutableStateOf<String?>(null) }
+            val scope = rememberCoroutineScope()
+            val eduWebContentBackdrop = rememberGlassLayerBackdrop(
+                domain = GlassBackdropDomain.Content,
+                providerId = "edu-import-web-content"
+            )
+            val webToolbarColor = remember(browserAdapter) { mutableStateOf<androidx.compose.ui.graphics.Color?>(null) }
+            CourseScheduleTheme(config = state.config) {
+                if (pendingDraft == null) {
+                    CompositionLocalProvider(LocalLegacyProgressiveBlur provides true) {
+                    DetailActivityScaffold(
+                        title = adapter?.school?.name ?: stringResource(com.nangua.nmcake.R.string.ui_edu_import),
+                        config = state.config,
+                        onBack = { finish() },
+                        isolateContentFromBackdrop = true,
+                        preserveStatusBarSpace = true,
+                        topBarBackdropOverride = eduWebContentBackdrop,
+                        topBarBackgroundColor = webToolbarColor
+                    ) { backdrop ->
+                        if (adapter == null || (refreshRequest && retainedSession == null)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = detailContentTopPadding())
+                            ) {
+                                MissingCourseScreen(onBack = { finish() })
+                            }
+                        } else {
+                            EduImportActivityScreen(
+                                state = state,
+                                adapter = checkNotNull(browserAdapter),
+                                webContentBackdrop = eduWebContentBackdrop,
+                                webToolbarColor = webToolbarColor,
+                                useDetailTopPadding = true,
+                                standaloneImport = !refreshRequest,
+                                browserProfileName = retainedSession?.browserProfileName,
+                                initialUrl = retainedSession?.authenticatedUrl,
+                                initialDesktopMode = retainedSession?.desktopMode ?: false,
+                                onParsed = { draft ->
+                                    if (!refreshRequest) {
+                                        saveError = null
+                                        val activeName = scheduleProfiles.firstOrNull { it.id == state.config.id }?.name
+                                            ?: getString(com.nangua.nmcake.R.string.import_current_schedule_fallback)
+                                        pendingTarget = com.nangua.nmcake.feature.importing.ImportOverwriteTarget(
+                                            scheduleId = state.config.id,
+                                            scheduleName = activeName,
+                                            existingCourseCount = state.courses.size,
+                                            existingPeriodCount = state.periods.size,
+                                            hasCustomTimetable = state.config.activeTimetableComboId != null,
+                                            currentScheduleId = state.config.id,
+                                        )
+                                        pendingDraft = draft
+                                    } else if (!submitting && retainedSession != null) {
+                                        submitting = true
+                                        scope.launch {
+                                            try {
+                                                val result = AutoRefreshScheduleCoordinator.reviewBrowserRefresh(application, retainedSession, draft)
+                                                android.widget.Toast.makeText(application, result, android.widget.Toast.LENGTH_SHORT).show()
+                                                returnToScheduleHome()
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (error: Exception) {
+                                                android.widget.Toast.makeText(application, error.message ?: getString(com.nangua.nmcake.R.string.ui_schedule_compare_failed),
+                                                    android.widget.Toast.LENGTH_LONG).show()
+                                            } finally {
+                                                submitting = false
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    }
+                } else {
+                    val previewDraft = checkNotNull(pendingDraft)
+                    val overwriteTarget = pendingTarget?.copy(currentScheduleId = state.config.id)
+                    androidx.activity.compose.BackHandler {
+                        if (!submitting) {
+                            pendingDraft = null
+                            pendingTarget = null
+                        }
+                    }
+                    DetailActivityScaffold(
+                        title = stringResource(com.nangua.nmcake.R.string.ui_import_preview),
+                        config = state.config,
+                        onBack = {
+                            if (!submitting) {
+                                pendingDraft = null
+                                pendingTarget = null
+                            }
+                        },
+                        isolateContentFromBackdrop = true,
+                        preserveStatusBarSpace = true
+                    ) { backdrop ->
+                    if (adapter == null) {
+                        MissingCourseScreen(onBack = { finish() })
+                    } else {
+                        Box(modifier = Modifier.padding(top = detailContentTopPadding())) {
+                            ConfirmScheduleScreen(
+                                draft = previewDraft,
+                                submitting = submitting,
+                                errorMessage = saveError,
+                                overwriteTarget = overwriteTarget,
+                                warning = if (adapter.isGeneralEduTool()) stringResource(com.nangua.nmcake.R.string.ui_edu_warning) else null,
+                                backdrop = backdrop,
+                                onCancel = {
+                                    if (!submitting) {
+                                        pendingDraft = null
+                                        pendingTarget = null
+                                    }
+                                },
+                                onConfirm = { createNewSchedule ->
+                                    if (submitting) return@ConfirmScheduleScreen
+                                    submitting = true
+                                    saveError = null
+                                    viewModel.importDraft(previewDraft, createNewSchedule, overwriteTarget?.scheduleId ?: state.config.id,
+                                        historySource = adapter.school.name, onFailure = {
+                                        submitting = false
+                                        saveError = it.message ?: getString(com.nangua.nmcake.R.string.ui_save_failed_retry)
+                                    }) { scheduleId ->
+                                        PendingImportSetupStore.put(this@EduImportActivityHost, scheduleId)
+                                        returnToScheduleHome()
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    }
+                }
+            }
+        }
+    }
+}

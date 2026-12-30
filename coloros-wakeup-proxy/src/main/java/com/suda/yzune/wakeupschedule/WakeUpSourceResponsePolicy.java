@@ -8,7 +8,7 @@ import java.util.List;
 
 final class WakeUpSourceResponsePolicy {
     static final int FIRST_APPLICATION_UID = 10000;
-    static final String SOURCE_PACKAGE = "com.xiaomanjun.sleepdownschedule";
+    static final String SOURCE_PACKAGE = "com.nangua.nmcake";
 
     private WakeUpSourceResponsePolicy() {
     }

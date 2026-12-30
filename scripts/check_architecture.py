@@ -8,7 +8,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "com.xiaomanjun.sleepdownschedule"
+PACKAGE = "com.nangua.nmcake"
 FORBIDDEN = {
     "core": {"app", "feature", "platform", "ui", "glass", "glow", "backdrop", "transition", "data"},
     "data": {"app", "feature", "platform", "ui", "glass", "glow", "backdrop", "transition"},

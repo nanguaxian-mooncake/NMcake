@@ -1,0 +1,69 @@
+package com.nangua.nmcake.feature.schedule
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.nangua.nmcake.R
+import com.nangua.nmcake.data.repository.ScheduleRepository
+import com.nangua.nmcake.model.AppState
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Activity-owned schedule state without the home editor, Agent or personalization queues. */
+internal class ScheduleScreenViewModel(
+    app: Application,
+    private val repository: ScheduleRepository
+) : AndroidViewModel(app) {
+    val state = repository.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())
+    val allSchedulesState = repository.allSchedulesState.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())
+    private val refresh = (app as ScheduleRefreshOwner).scheduleRefresh
+    val actions = ScheduleActions(app, repository, viewModelScope, refresh::request)
+    private val _adjustmentCommit = MutableStateFlow(AdjustmentCommit())
+    val adjustmentCommit = _adjustmentCommit.asStateFlow()
+
+    data class AdjustmentCommit(val saving: Boolean = false, val savedJson: String? = null)
+
+    suspend fun commitAdjustments(scheduleId: Int, expected: String, updated: String) {
+        // The write belongs to the Activity's ViewModel so a window recreation cannot cancel it.
+        viewModelScope.async(start = CoroutineStart.UNDISPATCHED) {
+            val previous = _adjustmentCommit.value
+            check(!previous.saving) { getApplication<Application>().getString(R.string.schedule_adjustments_saving) }
+            _adjustmentCommit.value = previous.copy(saving = true)
+            try {
+                repository.saveScheduleAdjustments(scheduleId, expected, updated)
+            } catch (failure: Exception) {
+                _adjustmentCommit.value = previous
+                throw failure
+            }
+            _adjustmentCommit.value = AdjustmentCommit(savedJson = updated)
+            refreshNotificationsAfterSave()
+        }.await()
+    }
+
+    init {
+        viewModelScope.launch {
+            repository.ensureDefaults()
+            refresh.request()
+        }
+    }
+
+    fun refreshNotificationsAfterSave() = refresh.request()
+
+    class Factory(
+        private val app: Application,
+        private val repository: ScheduleRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            require(modelClass.isAssignableFrom(ScheduleScreenViewModel::class.java))
+            return ScheduleScreenViewModel(app, repository) as T
+        }
+    }
+}

@@ -3,6 +3,6 @@
     <!-- Custom BYOK providers may still use explicitly configured HTTP endpoints. -->
     <base-config cleartextTrafficPermitted="true" />
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">sleepdownschedule.cn</domain>
+        <domain includeSubdomains="true">nmcake.pwapi.cn</domain>
     </domain-config>
 </network-security-config>
