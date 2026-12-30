@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCapabilitySummary
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExtension
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackCatalogue
@@ -27,19 +28,22 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 
 /**
- * Online-only repository for `edu-ai-dock/campus-packs` v2.
- * Never bundles packs in APK assets; downloads the index and validated pack paths on demand
- * from GitHub/Gitee with anti-hotlink handling, caches atomically under `filesDir/campus/`,
- * and keeps [lastGoodBase] in memory to avoid repeating timeouts.
+ * Repository for `edu-ai-dock/campus-packs` v2.
+ * Packs shipped under `assets/campus_packs/` are always available offline and take precedence
+ * over same-id entries in the online catalogue; other packs are downloaded on demand from
+ * GitHub/Gitee with anti-hotlink handling, cached atomically under `filesDir/campus/`, and
+ * [lastGoodBase] is kept in memory to avoid repeating timeouts.
  */
 class CampusPackRepository(
     private val remotesOverride: List<String>? = null,
+    private val bundledEnabled: Boolean = remotesOverride == null,
     private val downloader: (url: String, maxBytes: Long) -> ByteArray = ::downloadWithAntiHotlink,
 ) {
     companion object {
         const val GITHUB_BASE = "https://raw.githubusercontent.com/HaoZai000/edu-ai-dock/main/campus-packs"
         const val GITEE_BASE = "https://gitee.com/com_haooz_account/edu-ai-dock/raw/main/campus-packs"
         private const val CatalogueFileName = "index.json"
+        private const val BundledPackDir = "campus_packs"
         private const val SharedSourcePrefs = "shiguang_warehouse_metadata"
         private const val SharedSourceKey = "repo_url"
         private const val CampusSourceKey = "campus_repo_source"
@@ -151,6 +155,70 @@ class CampusPackRepository(
     @Volatile
     private var debugPack: CampusPack? = null
 
+    @Volatile
+    private var bundledPackCache: Map<String, CampusPack>? = null
+
+    private fun bundledPacks(context: Context): Map<String, CampusPack> {
+        if (!bundledEnabled) return emptyMap()
+        bundledPackCache?.let { return it }
+        val app = context.applicationContext
+        val loaded = runCatching {
+            app.assets.list(BundledPackDir).orEmpty()
+                .filter { it.endsWith(".json") }
+                .mapNotNull { name ->
+                    val id = name.removeSuffix(".json")
+                    if (!CampusPackParser.isValidId(id)) return@mapNotNull null
+                    runCatching {
+                        app.assets.open("$BundledPackDir/$name").bufferedReader().use {
+                            CampusPackParser.parsePack(it.readText(), downloaded = true)
+                        }
+                    }.getOrNull()?.takeIf { it.id == id }
+                }
+                .associateBy { it.id }
+        }.getOrDefault(emptyMap())
+        bundledPackCache = loaded
+        return loaded
+    }
+
+    private fun bundledSummaries(context: Context): List<CampusPackSummary> =
+        bundledPacks(context).values.map { it.toSummary() }.sortedBy { it.id }
+
+    private fun CampusPack.toSummary() = CampusPackSummary(
+        id = id,
+        name = name,
+        description = description,
+        version = version,
+        maintainer = maintainer,
+        capabilities = capabilities.map { CampusCapabilitySummary(it.id, it.title) },
+        path = CampusPackParser.expectedPath(id),
+        category = category,
+    )
+
+    private fun mergeBundled(context: Context, catalogue: CampusPackCatalogue): CampusPackCatalogue {
+        val bundled = bundledSummaries(context)
+        if (bundled.isEmpty()) return catalogue
+        val bundledIds = bundled.map { it.id }.toSet()
+        return catalogue.copy(packs = bundled + catalogue.packs.filterNot { it.id in bundledIds })
+    }
+
+    private fun requireSummaryMatches(pack: CampusPack, summary: CampusPackSummary) {
+        if (pack.id != summary.id) throw IOException("功能包 id 与目录索引不一致")
+        if (pack.version != summary.version) throw IOException("功能包版本与目录索引不一致")
+        if (pack.category != summary.category || (summary.capabilities.isNotEmpty() &&
+                pack.capabilities.map { it.id }.toSet() != summary.capabilities.map { it.id }.toSet())
+        ) throw IOException("功能包分类或能力与目录索引不一致")
+    }
+
+    private fun writeBundledPackLocked(context: Context, pack: CampusPack) {
+        val text = context.assets.open("$BundledPackDir/${pack.id}.json")
+            .bufferedReader().use { it.readText() }
+        atomicWrite(packFile(context, pack.id), text.toByteArray(Charsets.UTF_8))
+        if (debugPack?.id == pack.id) debugPack = null
+        CampusCacheStore.updateMeta(context) { meta ->
+            meta.copy(installedIds = meta.installedIds + pack.id)
+        }
+    }
+
     fun isDebugPack(id: String): Boolean = debugPack?.id == id
 
     fun loadDebugPack(json: String): CampusPack {
@@ -187,14 +255,19 @@ class CampusPackRepository(
 
     fun cachedCatalogue(context: Context): CampusPackCatalogue? {
         val file = catalogueFile(context)
-        if (!file.isFile) return null
-        return runCatching {
+        val online = if (file.isFile) runCatching {
             CampusPackParser.parseCatalogue(AtomicFile(file).readFully().toString(Charsets.UTF_8))
-        }.getOrNull()
+        }.getOrNull() else null
+        if (online != null) return mergeBundled(context, online)
+        val bundled = if (bundledEnabled) bundledSummaries(context) else emptyList()
+        if (bundled.isEmpty()) return null
+        return CampusPackCatalogue(CampusPackParser.PROTOCOL_VERSION, bundled)
     }
 
     fun catalogueNeedsRefresh(context: Context, nowMillis: Long = System.currentTimeMillis()): Boolean {
         if (cachedCatalogue(context) == null) return true
+        // Bundled packs work offline; only auto-refresh the upstream catalogue once one was cached.
+        if (bundledEnabled && !catalogueFile(context).isFile) return false
         val last = CampusCacheStore.loadMeta(context).catalogueUpdatedAt
         return last <= 0L || nowMillis - last >= AutoUpdateIntervalMs
     }
@@ -218,7 +291,7 @@ class CampusPackRepository(
                     atomicWrite(catalogueFile(app), bytes)
                     CampusCacheStore.updateMeta(app) { it.copy(catalogueUpdatedAt = System.currentTimeMillis()) }
                     lastGoodBase = base
-                    catalogue
+                    mergeBundled(app, catalogue)
                 }
                 attempt.onFailure { if (it is CancellationException) throw it }
                 attempt.getOrNull()?.let { catalogue ->
@@ -244,16 +317,19 @@ class CampusPackRepository(
             require(CampusPackParser.isValidVersion(summary.version)) { "功能包版本号无效" }
             val installed = installedPack(app, summary.id)
             if (installed != null && isNewerVersion(installed.version, summary.version)) return@withLock installed
+            val bundled = bundledPacks(app)[summary.id]
+            if (bundled != null) {
+                requireSummaryMatches(bundled, summary)
+                writeBundledPackLocked(app, bundled)
+                syncExtensionLocked(app, bundled, summary)
+                return@withLock bundled
+            }
             var lastError: Throwable? = null
             for (base in orderedRemotes(app)) {
                 val attempt = runCatching {
                     val bytes = downloader("$base/${summary.path}", MaxDownloadBytes)
                     val pack = CampusPackParser.parsePack(bytes.toString(Charsets.UTF_8), downloaded = true)
-                    if (pack.id != summary.id) throw IOException("功能包 id 与目录索引不一致")
-                    if (pack.version != summary.version) throw IOException("功能包版本与目录索引不一致")
-                    if (pack.category != summary.category || (summary.capabilities.isNotEmpty() &&
-                            pack.capabilities.map { it.id }.toSet() != summary.capabilities.map { it.id }.toSet())
-                    ) throw IOException("功能包分类或能力与目录索引不一致")
+                    requireSummaryMatches(pack, summary)
                     ensureActive()
                     atomicWrite(packFile(app, summary.id), bytes)
                     if (debugPack?.id == summary.id) debugPack = null
@@ -332,6 +408,14 @@ class CampusPackRepository(
     suspend fun updateInstalledPack(context: Context, pack: CampusPack): CampusPack = withContext(Dispatchers.IO) {
         if (isDebugPack(pack.id)) return@withContext pack
         val app = context.applicationContext
+        val bundled = bundledPacks(app)[pack.id]
+        if (bundled != null) {
+            mutex.withLock {
+                writeBundledPackLocked(app, bundled)
+                CampusCacheStore.updateMeta(app) { it.copy(packCheckedAt = System.currentTimeMillis()) }
+            }
+            return@withContext bundled
+        }
         val current = installedPack(app, pack.id) ?: pack
         val catalogue = refreshCatalogue(app)
         val summary = catalogue.packs.firstOrNull { it.id == current.id }
@@ -370,10 +454,12 @@ class CampusPackRepository(
         debugPack?.takeIf { it.id == id }?.let { return it }
         if (id !in installedIds(context)) return null
         val file = packFile(context, id)
-        if (!file.isFile) return null
-        return runCatching {
+        val cached = if (file.isFile) runCatching {
             CampusPackParser.parsePack(AtomicFile(file).readFully().toString(Charsets.UTF_8))
-        }.getOrNull()
+        }.getOrNull() else null
+        val bundled = bundledPacks(context)[id]
+        if (bundled != null && (cached == null || isNewerVersion(bundled.version, cached.version))) return bundled
+        return cached
     }
 
     fun installedPacks(context: Context): List<CampusPack> =

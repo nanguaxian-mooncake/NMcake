@@ -22,7 +22,8 @@ data class EduSchool(
 
 enum class EduAdapterSource {
     SHIGUANG,
-    AI_DOCK
+    AI_DOCK,
+    BUNDLED
 }
 
 data class EduAdapter(
@@ -107,6 +108,8 @@ fun eduAdapterFromIntentKey(value: String?): EduAdapter? {
 
 fun EduAdapter.isAiDockAdapter(): Boolean = source == EduAdapterSource.AI_DOCK
 
+fun EduAdapter.isBundledAdapter(): Boolean = source == EduAdapterSource.BUNDLED
+
 private val AiGeneratedMaintainers = setOf("nexio课程表", "sleepdown课程表ai")
 
 /**
@@ -174,6 +177,8 @@ object ShiguangWarehouse {
     private const val ProtocolV2 = 2
 
     fun loadAdapters(context: Context): List<EduAdapter> {
+        val bundledAdapters = BundledEduAdapters.all
+        val bundledKeys = bundledAdapters.map { it.school.id to it.adapterId }.toSet()
         val officialAdapters = runCatching {
             ShiguangWarehouseUpdater.cachedIndexFile(context)
                 .takeIf { it.isFile }
@@ -181,7 +186,7 @@ object ShiguangWarehouse {
                 ?.let(::parseProtocolV2Snapshot)
                 ?.adapters
                 .orEmpty()
-        }.getOrDefault(emptyList())
+        }.getOrDefault(emptyList()).filterNot { (it.school.id to it.adapterId) in bundledKeys }
         val testAdapters = if (BuildConfig.SLEEPDOWN_LOCAL_EDU_TEST) {
             context.assets.open("$TestRoot/school_index.pb").use { input ->
                 parseProtocolV2Snapshot(input.readBytes()).adapters.map {
@@ -190,10 +195,11 @@ object ShiguangWarehouse {
             }
         } else emptyList()
         val testIds = testAdapters.map { it.school.id to it.adapterId }.toSet()
+        val activeBundledAdapters = bundledAdapters.filterNot { (it.school.id to it.adapterId) in testIds }
         val primaryAdapters = (officialAdapters.filterNot { (it.school.id to it.adapterId) in testIds } + testAdapters)
             .filter { it.category in OfficialCategories }
         val aiDockAdapters = AiDockWarehouseUpdater.loadCachedAdapters(context)
-            .filter { it.category in OfficialCategories }
+            .filter { it.category in OfficialCategories && (it.school.id to it.adapterId) !in bundledKeys }
         val warehouseAdapters = mergeDualAdapters(primaryAdapters, aiDockAdapters)
             .sortedWith(
                 compareBy<EduAdapter> { it.school.initial }
@@ -203,7 +209,7 @@ object ShiguangWarehouse {
             )
         val localAdapters = LocalEduAdapterStore.load(context)
             .filterNot { publishedAiEduAdapter(aiDockAdapters, it.adapterId) != null }
-        return listOf(aiEduImportAdapter()) + localAdapters + warehouseAdapters
+        return listOf(aiEduImportAdapter()) + activeBundledAdapters + localAdapters + warehouseAdapters
     }
 
     internal fun mergeDualAdapters(
@@ -241,6 +247,7 @@ object ShiguangWarehouse {
         BuildConfig.SLEEPDOWN_LOCAL_EDU_TEST && adapter.warehouseGeneration == TestGeneration
 
     suspend fun resolveScript(context: Context, adapter: EduAdapter): String = withContext(Dispatchers.IO) {
+        if (adapter.isBundledAdapter()) return@withContext BundledEduAdapters.script(context, adapter)
         if (adapter.isSelfUseAdapter()) {
             val published = publishedAiEduAdapter(AiDockWarehouseUpdater.loadCachedAdapters(context), adapter.adapterId)
             if (published == null) return@withContext LocalEduAdapterStore.source(context, adapter)

@@ -38,6 +38,8 @@ internal fun EduAdapterChoiceDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 choices.forEach { selected ->
                     val sourceLabel = when {
+                        selected.isBundledAdapter() -> stringResource(R.string.import_adapter_source_bundled) +
+                            selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
                         selected.isSelfUseAdapter() -> stringResource(R.string.import_adapter_source_local)
                         selected.isAiGeneratedAdapter() -> stringResource(R.string.import_adapter_source_ai) +
                             selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
