@@ -2,8 +2,8 @@
   "protocol_version": 2,
   "id": "gdpi",
   "name": "广东理工职业学院",
-  "description": "广东理工职业学院正方新版教务（jwgl.gdpi.edu.cn）。学校已关闭教务本地密码登录：请在服务大厅用学号密码登录，进入「理工教务管理系统 → 进入服务」后，复制教务页面的完整 Cookie 填入；自动同步当前学期课表，并查询成绩与考试安排。",
-  "version": "1.0.0",
+  "description": "广东理工职业学院正方新版教务（jwgl.gdpi.edu.cn）。学校已关闭教务本地密码登录：请在服务大厅用学号密码登录，进入「理工教务管理系统 → 进入服务」后，复制教务页面的完整 Cookie 填入；自动同步当前学期课表，并查询成绩、考试安排与学分要求。",
+  "version": "1.1.0",
   "maintainer": "社区贡献者",
   "category": "school",
   "fields": [
@@ -39,7 +39,9 @@
     "xqmValue": "termNo",
     "termName": "xnmValue + '-' + xqmValue",
     "fallbackTerms": "flatMap(xqmOptions, fn(q) { trim(str(q)) == xqmValue ? [] : [{'xnmValue': year, 'xqmValue': trim(str(q))}] })",
-    "jwBase": "regexReplace(trim(baseUrl), '/+$', '')"
+    "jwBase": "regexReplace(trim(baseUrl), '/+$', '')",
+    "creditNodes": "fn(html) {\nlet parts = split(html, \"<p class='title1'\");\nlet raw = flatMap(range(1, len(parts)), fn(i) {\n  let chunk = parts[i];\n  let gt = indexOf(chunk, '>');\n  let tag = gt < 0 ? '' : substring(chunk, 0, gt);\n  let id = trim(regexFirst(tag, \"id='p([^']*)'\", 1));\n  let required = trim(regexFirst(tag, \"yqzdxf='([^']*)'\", 1));\n  let done = trim(regexFirst(tag, \"yxxf='([^']*)'\", 1));\n  let after = gt < 0 ? '' : substring(chunk, gt + 1);\n  let title = trim(regexFirst(after, \"\\\"\\\\s*\\\\+\\\\s*\\\"([^\\\"&]*)&nbsp;\", 1));\n  let parent = trim(regexFirst(parts[i - 1], \"<li[^>]*fxfyqjd_id='([^']*)'\", 1));\n  id == '' ? [] : [{'id': id, 'parent': parent, 'title': title, 'required': required, 'done': done}]\n});\nflatMap(range(len(raw)), fn(i) {\n  let id = raw[i]['id'];\n  has(map(range(i), fn(j) { raw[j]['id'] }), id) ? [] : [raw[i]]\n})\n}",
+    "creditRows": "fn(html) {\nlet nodes = filter(creditNodes(html), fn(n) { regexFirst(trim(str(n['required'])), '[1-9]', 0) != '' });\nflatMap(nodes, fn(n) {\n  let children = filter(nodes, fn(c) { trim(str(c['parent'])) == trim(str(n['id'])) });\n  len(children) > 0 ? [] : [{'title': n['title'], 'required': n['required'], 'done': n['done'], 'group': '毕业学分要求'}]\n})\n}"
   },
   "prepare": [
     {
@@ -313,6 +315,44 @@
         "total": "let t = pick(body, ['totalResult', 'totalresult']); len(trim(t)) > 0 ? int(t) : 0",
         "maxPages": 5
       }
+    },
+    {
+      "id": "credits",
+      "kind": "records",
+      "title": "学分进度",
+      "action": "查询学分要求",
+      "request": {
+        "method": "GET",
+        "url": "jwBase + '/xsxy/xsxyqk_cxXsxyqkIndex.html?echarts=1&gnmkdm=N105515&layout=default'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "Accept": "'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'"
+        },
+        "raw": true,
+        "acceptHttpError": true
+      },
+      "check": "len(creditRows(body)) > 0",
+      "message": "contains(body, '统一身份认证') || contains(body, 'lyuapServer/login') ? '教务登录已失效：请重新登录教务系统后再获取 Cookie' : ''",
+      "error": "学分要求加载失败：登录状态可能已失效或教务服务暂时不可用",
+      "rows": "creditRows(body)",
+      "rowTitle": "row['title']",
+      "columns": [
+        {
+          "label": "要求学分",
+          "key": "required",
+          "expr": "row['required']"
+        },
+        {
+          "label": "已获学分",
+          "key": "done",
+          "expr": "row['done']"
+        },
+        {
+          "label": "分组",
+          "key": "group",
+          "expr": "row['group']"
+        }
+      ]
     }
   ]
 }
