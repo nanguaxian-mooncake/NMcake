@@ -168,6 +168,11 @@ internal object CampusControlTokens {
     val HighlightTextPrimary = Color(0xE6000000)
     val HighlightTextSecondary = Color(0x99000000)
     val Divider = Color(0x2AFFFFFF)
+    // Light-surface variants keep contrast on light Settings pages.
+    val LightTextPrimary = Color(0xF0000000)
+    val LightTextSecondary = Color(0xAD000000)
+    val LightTextDisabled = Color(0x66000000)
+    val LightDivider = Color(0x24000000)
 
     // Accent glyphs matching clean translucent Control Center icon contrast.
     val AccentSchool = Color(0xFF66ACFF)
@@ -179,6 +184,29 @@ internal object CampusControlTokens {
     val StatusSuccess = Color(0xFF4ADE80)
     val StatusWarning = Color(0xFFFFC857)
     val StatusError = Color(0xFFFF6B6B)
+    val LightAccentSchool = Color(0xFF0A66C2)
+    val LightAccentExams = Color(0xFFB4520A)
+    val LightAccentGrades = Color(0xFF0B7A52)
+    val LightAccentUpdate = Color(0xFF8A6100)
+    val LightAccentCredits = Color(0xFF5B3FC4)
+    val LightAccentAssistant = Color(0xFF3F5BD6)
+    val LightStatusSuccess = Color(0xFF15803D)
+    val LightStatusWarning = Color(0xFF9A5B00)
+    val LightStatusError = Color(0xFFC62828)
+
+    fun textPrimary(dark: Boolean): Color = if (dark) TextPrimary else LightTextPrimary
+    fun textSecondary(dark: Boolean): Color = if (dark) TextSecondary else LightTextSecondary
+    fun textDisabled(dark: Boolean): Color = if (dark) TextDisabled else LightTextDisabled
+    fun divider(dark: Boolean): Color = if (dark) Divider else LightDivider
+    fun accentSchool(dark: Boolean): Color = if (dark) AccentSchool else LightAccentSchool
+    fun accentExams(dark: Boolean): Color = if (dark) AccentExams else LightAccentExams
+    fun accentGrades(dark: Boolean): Color = if (dark) AccentGrades else LightAccentGrades
+    fun accentUpdate(dark: Boolean): Color = if (dark) AccentUpdate else LightAccentUpdate
+    fun accentCredits(dark: Boolean): Color = if (dark) AccentCredits else LightAccentCredits
+    fun accentAssistant(dark: Boolean): Color = if (dark) AccentAssistant else LightAccentAssistant
+    fun statusSuccess(dark: Boolean): Color = if (dark) StatusSuccess else LightStatusSuccess
+    fun statusWarning(dark: Boolean): Color = if (dark) StatusWarning else LightStatusWarning
+    fun statusError(dark: Boolean): Color = if (dark) StatusError else LightStatusError
 }
 
 private val MeowAmbientGlowStops = floatArrayOf(0f, 0.16f, 0.32f, 0.48f, 0.64f, 0.80f, 0.92f, 1f)

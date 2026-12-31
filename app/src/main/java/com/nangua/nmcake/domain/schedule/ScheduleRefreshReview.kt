@@ -124,7 +124,11 @@ private fun alignRefreshWeeks(
 }
 
 /** Match exact contents first, then only unambiguous pairs. Repeated lessons never pair arbitrarily. */
-internal fun refreshDifferences(before: List<RefreshCourse>, after: List<RefreshCourse>): List<RefreshDifference> {
+internal fun refreshDifferences(
+    before: List<RefreshCourse>,
+    after: List<RefreshCourse>,
+    allowRemovals: Boolean = true,
+): List<RefreshDifference> {
     // Consume exact duplicates once. Avoid repeatedly sorting weeks and periods for every pair.
     val available = mutableMapOf<RefreshCourse, ArrayDeque<Int>>()
     after.forEachIndexed { index, row -> available.getOrPut(row.contentKey()) { ArrayDeque() }.addLast(index) }
@@ -152,15 +156,28 @@ internal fun refreshDifferences(before: List<RefreshCourse>, after: List<Refresh
     pairUnique { it.name.trim() }
     result += old.map { RefreshDifference(it, null) }
     result += fresh.map { RefreshDifference(null, it) }
+    if (!allowRemovals) {
+        // Incomplete parses must not look like deletions or shortened teaching weeks.
+        result.removeAll { change ->
+            change.after == null || change.retainedWeeks.isNotEmpty() ||
+                (change.before != null && !change.after.weeks.toSet().containsAll(change.before.weeks.toSet()))
+        }
+    }
     return result
 }
 
 internal fun mergeReviewedRefresh(
-    before: List<RefreshCourse>, differences: List<RefreshDifference>, useIncoming: Set<Int>
+    before: List<RefreshCourse>,
+    differences: List<RefreshDifference>,
+    useIncoming: Set<Int>,
+    allowRemovals: Boolean = true,
 ): List<RefreshCourse> {
     require(useIncoming.all { it in differences.indices }) { "课表差异选择已失效，请重新核对" }
     if (useIncoming.isEmpty()) return before
-    val selected = differences.filterIndexed { index, _ -> index in useIncoming }
+    val selected = differences.filterIndexed { index, change ->
+        index in useIncoming && (allowRemovals || (change.after != null && change.retainedWeeks.isEmpty() &&
+            (change.before == null || change.after.weeks.toSet().containsAll(change.before.weeks.toSet()))))
+    }
     val replacedIds = selected.mapNotNull { it.before?.id }.toSet()
     return buildList {
         addAll(before.filterNot { it.id in replacedIds })

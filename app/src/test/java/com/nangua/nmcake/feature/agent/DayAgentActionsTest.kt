@@ -448,6 +448,7 @@ class DayAgentActionsTest {
         assertEquals(1, action.adjustments?.size)
         assertEquals("2026-10-02", action.adjustments?.single()?.date)
         assertEquals("2026-10-05", action.adjustments?.single()?.sourceDate)
+        assertEquals(emptyList<Any>(), action.expectedAdjustmentsBefore)
 
         val sameDay = "<agent_actions>[{\"type\":\"SET_ADJUSTMENTS\",\"adjustments\":[" +
             "{\"date\":\"2026-10-02\",\"sourceDate\":\"2026-10-02\"}]}]</agent_actions>"

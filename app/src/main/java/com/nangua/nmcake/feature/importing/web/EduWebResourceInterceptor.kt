@@ -27,6 +27,23 @@ internal fun isEduStyleOrScript(url: String, headers: Map<String, String>): Bool
     return path.endsWith(".js") || path.endsWith(".css")
 }
 
+internal const val MaxEduResourceRedirects = 5
+
+/**
+ * Resolve one subresource redirect hop. Non-HTTP(S) targets, HTTPS-to-HTTP downgrades and chains
+ * longer than [MaxEduResourceRedirects] are rejected so the native WebView request can handle them.
+ */
+internal fun resolveSafeEduRedirect(currentUrl: String, location: String?, hops: Int): String? {
+    if (location.isNullOrBlank() || hops >= MaxEduResourceRedirects) return null
+    val base = runCatching { URI(currentUrl) }.getOrNull() ?: return null
+    val target = runCatching { base.resolve(location.trim()) }.getOrNull() ?: return null
+    val scheme = target.scheme?.lowercase(Locale.ROOT) ?: return null
+    if (scheme != "http" && scheme != "https") return null
+    if (base.scheme?.equals("https", ignoreCase = true) == true && scheme == "http") return null
+    if (target.host.isNullOrBlank()) return null
+    return target.toString()
+}
+
 /** One browser window's recovery state; never replay a form submission or persist a guess. */
 internal class EduWebResourcePolicy {
     private data class Navigation(val url: String, val method: String)
@@ -87,21 +104,43 @@ internal class EduWebResourceInterceptor(
             Log.i("EduNav", "policy forward=$forward transient=${eduWebIsTransientAuthUrl(url)}")
         }
         if (!forward) return null
-        val builder = Request.Builder().url(url).method(request.method, null)
-        request.requestHeaders.forEach { (name, value) ->
-            if (name.lowercase(Locale.ROOT) !in OmittedHeaders) builder.header(name, value)
-        }
-        if (userAgent.isNotBlank()) builder.header("User-Agent", userAgent)
-        cookies.getCookie(url)?.takeIf(String::isNotBlank)?.let { builder.header("Cookie", it) }
         return try {
-            val response = client.newCall(builder.build()).execute()
+            var currentUrl = url
+            var currentHeaders = request.requestHeaders
+            var hops = 0
+            var response: okhttp3.Response
+            while (true) {
+                response = client.newCall(buildRequest(currentUrl, request.method, currentHeaders, userAgent)).execute()
+                val status = response.code
+                val disposition = response.header("Content-Disposition")
+                // 子资源重定向在这里安全跟随：有跳数上限，跨源剥离凭据头，且绝不从 HTTPS 降级到 HTTP。
+                // 主框架不能跟随（会重放一次性凭证），改用回跳桩页。
+                if (status in 300..399 && !request.isForMainFrame && disposition == null) {
+                    val target = resolveSafeEduRedirect(currentUrl, response.header("Location"), hops)
+                    if (target == null) {
+                        response.close()
+                        return null
+                    }
+                    commitCookies(currentUrl, response.headers.values("Set-Cookie"))
+                    response.close()
+                    if (eduWebOrigin(currentUrl) != eduWebOrigin(target)) {
+                        currentHeaders = currentHeaders.filterKeys {
+                            it.lowercase(Locale.ROOT) !in CrossOriginOmittedHeaders
+                        }
+                    }
+                    currentUrl = target
+                    hops++
+                    continue
+                }
+                break
+            }
             val status = response.code
             if (request.isForMainFrame) {
                 Log.i("EduNav", "forwarded status=$status location=${eduWebLogUrl(response.header("Location"))}")
             }
             val updatedCookies = response.headers.values("Set-Cookie")
-            commitCookies(url, updatedCookies)
-            // WebResourceResponse 表达不了重定向。子资源交回 Chromium 重发是安全的，但主框架
+            commitCookies(currentUrl, updatedCookies)
+            // WebResourceResponse 表达不了重定向。子资源在上面的循环里已经跟随，主框架
             // 重发会再打一次原地址：CAS 的 ticket、OAuth 的 code 都是一次性凭证，第二次必然
             // 被 IdP 拒绝，门户于是把已成功的登录显示成“未经授权的访问 / 服务”。主框架改用回跳桩页，
             // 让 Chromium 直接请求 Location，地址栏、历史记录与相对路径都不受影响。
@@ -137,6 +176,21 @@ internal class EduWebResourceInterceptor(
         }
     }
 
+    private fun buildRequest(
+        url: String,
+        method: String,
+        headers: Map<String, String>,
+        userAgent: String
+    ): Request {
+        val builder = Request.Builder().url(url).method(method, null)
+        headers.forEach { (name, value) ->
+            if (name.lowercase(Locale.ROOT) !in OmittedHeaders) builder.header(name, value)
+        }
+        if (userAgent.isNotBlank()) builder.header("User-Agent", userAgent)
+        cookies.getCookie(url)?.takeIf(String::isNotBlank)?.let { builder.header("Cookie", it) }
+        return builder.build()
+    }
+
     private fun commitCookies(url: String, setCookieHeaders: List<String>) {
         if (setCookieHeaders.isEmpty()) return
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -164,6 +218,9 @@ internal class EduWebResourceInterceptor(
     companion object {
         private val OmittedHeaders = setOf(
             "x-requested-with", "x-webview-post-id", "accept-encoding", "content-length", "cookie", "host"
+        )
+        private val CrossOriginOmittedHeaders = OmittedHeaders + setOf(
+            "authorization", "proxy-authorization", "origin"
         )
         @Volatile private var sharedClient: OkHttpClient? = null
 

@@ -331,6 +331,13 @@ object CampusExamParser {
     private val rangeRegex = Regex("""(\d{1,2}):(\d{2})\s*[-~—–至到]\s*(\d{1,2}):(\d{2})""")
     private val singleRegex = Regex("""(\d{1,2}):(\d{2})""")
 
+    private fun parseClock(hour: String, minute: String): Int? {
+        val h = hour.toIntOrNull() ?: return null
+        val m = minute.toIntOrNull() ?: return null
+        if (h !in 0..23 || m !in 0..59) return null
+        return h * 60 + m
+    }
+
     fun parseExamTime(raw: String): CampusExamTime? {
         val text = raw.trim()
             .replace('：', ':')
@@ -341,46 +348,47 @@ object CampusExamParser {
         val dateMatch = dateRegex.find(text) ?: return null
         val iso = "${dateMatch.groupValues[1]}-${dateMatch.groupValues[2].padStart(2, '0')}-${dateMatch.groupValues[3].padStart(2, '0')}"
         if (runCatching { LocalDate.parse(iso) }.isFailure) return null
-        val (startMin, endMin) = run {
-            val range = rangeRegex.find(text)
-            if (range != null) {
-                val s = range.groupValues[1].toInt().coerceIn(0, 23) * 60 + range.groupValues[2].toInt().coerceIn(0, 59)
-                val e = range.groupValues[3].toInt().coerceIn(0, 23) * 60 + range.groupValues[4].toInt().coerceIn(0, 59)
-                s to e
-            } else {
-                val single = singleRegex.find(text)
-                val s = single?.let {
-                    it.groupValues[1].toInt().coerceIn(0, 23) * 60 + it.groupValues[2].toInt().coerceIn(0, 59)
-                } ?: (8 * 60)
-                s to (s + 120)
-            }
-        }
-        val safeStart = startMin.coerceIn(0, 23 * 60 + 59)
-        val safeEnd = if (endMin <= safeStart) (safeStart + 120).coerceAtMost(23 * 60 + 59)
-        else endMin.coerceAtMost(23 * 60 + 59)
-        return CampusExamTime(iso, formatHm(safeStart), formatHm(safeEnd))
+        // Out-of-range clocks are rejected instead of being truncated; a single or missing time
+        // stays as-is rather than being guessed into a two-hour slot.
+        val range = rangeRegex.find(text)
+        val rangeStart = range?.let { parseClock(it.groupValues[1], it.groupValues[2]) }
+        val rangeEnd = range?.let { parseClock(it.groupValues[3], it.groupValues[4]) }
+        val single = singleRegex.find(text)?.let { parseClock(it.groupValues[1], it.groupValues[2]) }
+        val start = rangeStart ?: single
+        val end = rangeEnd?.takeIf { start != null && it > start }
+        return CampusExamTime(
+            date = iso,
+            start = start?.let(::formatHm).orEmpty(),
+            end = end?.let(::formatHm).orEmpty(),
+        )
     }
 
     fun toEntries(packId: String, records: List<CampusRecord>): List<CampusExamEntry> {
         val prefix = "cp_exam_${packId}_"
         return records.mapNotNull { record ->
+            val title = record.title.trim()
+            if (title.isEmpty()) return@mapNotNull null
             val timeText = record.value("time", listOf("时间", "考试时间", "Time"))
-            val parsed = parseExamTime(timeText) ?: return@mapNotNull null
+            // Unparseable or pending ("未安排/待定") dates stay in the exam list instead of being dropped.
+            val parsed = parseExamTime(timeText)
+            val date = parsed?.date.orEmpty()
+            val start = parsed?.start.orEmpty()
+            val end = parsed?.end.orEmpty()
             val location = record.value("location", listOf("地点", "考试地点", "Location"))
             val seat = record.value("seat", listOf("座位号", "座位", "Seat"))
             val examName = record.value("examName", listOf("考试", "考试类型", "考试科目", "Exam"))
             val note = listOfNotNull(
-                examName.takeIf { it.isNotBlank() && !record.title.contains(it) },
+                examName.takeIf { it.isNotBlank() && !title.contains(it) },
                 sanitizeExamNote(record.value("note", listOf("备注", "Note"))).takeIf { it.isNotBlank() },
             ).joinToString(" · ")
-            val seed = listOf(packId, record.title, parsed.date, parsed.start, parsed.end, location, seat)
+            val seed = listOf(packId, title, date, start, end, location, seat)
                 .joinToString("|")
             CampusExamEntry(
                 id = prefix + CampusCrypto.md5Hex(seed.toByteArray(Charsets.UTF_8)).take(16),
-                title = record.title,
-                date = parsed.date,
-                startTime = parsed.start,
-                endTime = parsed.end,
+                title = title,
+                date = date,
+                startTime = start,
+                endTime = end,
                 location = location,
                 seat = seat,
                 note = note,

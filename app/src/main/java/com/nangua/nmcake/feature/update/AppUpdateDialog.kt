@@ -26,6 +26,7 @@ internal fun AppUpdateDialogHost(
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onDownload: (GiteeReleaseInfo) -> Unit,
+    onIgnore: (GiteeReleaseInfo) -> Unit = {},
     onOpenRelease: (GiteeReleaseInfo) -> Unit,
     onOpenBackup: () -> Unit,
     onRequestInstallPermission: () -> Unit
@@ -47,6 +48,7 @@ internal fun AppUpdateDialogHost(
                 message = stringResource(R.string.update_dialog_available_message, notes),
                 actions = listOf(
                     LiquidAlertAction(stringResource(R.string.update_dialog_later), LiquidAlertActionStyle.Cancel, onClick = onDismiss),
+                    LiquidAlertAction(stringResource(R.string.update_dialog_ignore), LiquidAlertActionStyle.Secondary) { onIgnore(release) },
                     LiquidAlertAction(stringResource(R.string.update_download_and_install), LiquidAlertActionStyle.Primary) { onDownload(release) }
                 ),
                 config = config,

@@ -43,7 +43,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.io.File
-import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -58,10 +57,13 @@ private const val MaxReleaseListBytes = 8L * 1024 * 1024
 private const val MaxUpdateApkBytes = 256L * 1024 * 1024
 private const val ApkMimeType = "application/vnd.android.package-archive"
 private const val UpdatePreferences = "app_update_state"
-private const val LastCheckDateKey = "last_check_date"
+private const val LastCheckAtKey = "last_check_at"
+private const val LegacyLastCheckDateKey = "last_check_date"
 private const val LatestTagKey = "latest_tag"
+private const val IgnoredReleaseTagKey = "ignored_release_tag"
 private const val IncludeBetaKey = "include_beta"
 private const val BetaDefaultMigrationKey = "beta_default_enabled_v1"
+private const val CheckIntervalMillis = 30L * 60L * 1000L
 
 data class GiteeReleaseInfo(
     val name: String,
@@ -118,7 +120,8 @@ object GiteeAppUpdater {
             prefs.edit {
                 putBoolean(IncludeBetaKey, true)
                 putBoolean(BetaDefaultMigrationKey, true)
-                remove(LastCheckDateKey)
+                remove(LastCheckAtKey)
+                remove(LegacyLastCheckDateKey)
                 remove(LatestTagKey)
             }
         }
@@ -129,7 +132,8 @@ object GiteeAppUpdater {
         preferences(context).edit {
             putBoolean(IncludeBetaKey, enabled)
             putBoolean(BetaDefaultMigrationKey, true)
-            remove(LastCheckDateKey)
+            remove(LastCheckAtKey)
+            remove(LegacyLastCheckDateKey)
             remove(LatestTagKey)
         }
         _updateAvailable.value = false
@@ -143,16 +147,37 @@ object GiteeAppUpdater {
         val latestTag = preferences(context).getString(LatestTagKey, null)
         _updateAvailable.value = latestTag?.let {
             val version = ParsedVersion.parse(it)
-            !version.isExperimental && (includesBeta(context) || !version.isPrerelease) && isVersionNewer(it, currentVersionName)
+            !version.isExperimental && (includesBeta(context) || !version.isPrerelease) &&
+                isVersionNewer(it, currentVersionName) && !isReleaseIgnored(context, it)
         } == true
     }
 
-    fun shouldRunDailyCheck(context: Context, date: LocalDate = LocalDate.now()): Boolean =
-        AppDistribution.supportsSelfUpdate &&
-            preferences(context).getString(LastCheckDateKey, null) != date.toString()
+    fun shouldCheckOnColdStart(context: Context, nowMillis: Long = System.currentTimeMillis()): Boolean =
+        AppDistribution.supportsSelfUpdate && isCheckDue(preferences(context).getLong(LastCheckAtKey, 0L), nowMillis)
 
-    fun markDailyCheckStarted(context: Context, date: LocalDate = LocalDate.now()) {
-        preferences(context).edit {putString(LastCheckDateKey, date.toString())}
+    fun markCheckStarted(context: Context, nowMillis: Long = System.currentTimeMillis()) {
+        preferences(context).edit {
+            putLong(LastCheckAtKey, nowMillis)
+            remove(LegacyLastCheckDateKey)
+        }
+    }
+
+    internal fun isCheckDue(lastCheckAtMillis: Long, nowMillis: Long): Boolean =
+        lastCheckAtMillis <= 0L || nowMillis < lastCheckAtMillis ||
+            nowMillis - lastCheckAtMillis >= CheckIntervalMillis
+
+    fun ignoredReleaseTag(context: Context): String? =
+        preferences(context).getString(IgnoredReleaseTagKey, null)?.takeIf { it.isNotBlank() }
+
+    fun isReleaseIgnored(context: Context, tagName: String): Boolean =
+        ignoredReleaseTag(context) == tagName
+
+    fun ignoreRelease(context: Context, tagName: String) {
+        preferences(context).edit {
+            putString(IgnoredReleaseTagKey, tagName)
+            putString(LatestTagKey, tagName)
+        }
+        _updateAvailable.value = false
     }
 
     fun recordCheckResult(context: Context, result: GiteeUpdateCheckResult) {
@@ -173,10 +198,16 @@ object GiteeAppUpdater {
                 val releases = readReleaseObjects().map { it.toReleaseInfo() }
                 val release = selectRelease(releases, includesBeta(context))
                     ?: error("当前更新渠道暂无可用版本")
-                if (isVersionNewer(release.tagName, currentVersionName)) {
-                    GiteeUpdateCheckResult.UpdateAvailable(release)
-                } else {
-                    GiteeUpdateCheckResult.UpToDate(release)
+                val ignored = ignoredReleaseTag(context)
+                if (ignored != null && ignored != release.tagName && isVersionNewer(release.tagName, ignored)) {
+                    // A newer release supersedes the skipped version.
+                    preferences(context).edit { remove(IgnoredReleaseTagKey) }
+                }
+                when {
+                    release.tagName == ignored -> GiteeUpdateCheckResult.UpToDate(release)
+                    isVersionNewer(release.tagName, currentVersionName) ->
+                        GiteeUpdateCheckResult.UpdateAvailable(release)
+                    else -> GiteeUpdateCheckResult.UpToDate(release)
                 }
             }
         }

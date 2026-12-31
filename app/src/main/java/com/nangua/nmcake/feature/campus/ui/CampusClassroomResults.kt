@@ -96,15 +96,16 @@ internal fun LazyListScope.classroomResults(
                     Icon(CouiIcons.Calendar, null, tint = classroomAccent, modifier = Modifier.size(16.dp))
                     Text(subtitle, fontSize = 13.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
                     if (onAdjust != null) {
-                        Text(stringResource(R.string.campus_classrooms_adjust), color = CampusControlTokens.AccentSchool, fontSize = 13.sp)
-                        Icon(CouiIcons.Next, null, tint = CampusControlTokens.AccentSchool, modifier = Modifier.size(12.dp))
+                        val accent = CampusControlTokens.accentSchool(CouiTheme.isDark)
+                        Text(stringResource(R.string.campus_classrooms_adjust), color = accent, fontSize = 13.sp)
+                        Icon(CouiIcons.Next, null, tint = accent, modifier = Modifier.size(12.dp))
                     }
                 }
             }
         }
     }
     for ((location, rooms) in groups) {
-        item {
+        item(key = "classroom-group:${location.campus}|${location.building}|${location.floor}") {
             val floor = if (location.floor.toIntOrNull() == null) location.floor
                 else stringResource(R.string.campus_classrooms_floor, location.floor)
             val heading = listOf(location.campus.takeUnless { it == campus }, location.building, floor)
@@ -138,10 +139,10 @@ private fun ClassroomRoomGrid(
     backdrop: Backdrop?,
     onRoomClick: ((CampusRecord) -> Unit)?,
 ) {
-    var open by rememberSaveable(title, rooms) { mutableStateOf(true) }
+    var open by rememberSaveable(title) { mutableStateOf(true) }
     var limit by remember(rooms) { mutableStateOf(18) }
     val colors = CouiTheme.colorScheme
-    val badge = CampusControlTokens.StatusSuccess
+    val badge = CampusControlTokens.statusSuccess(CouiTheme.isDark)
     CampusCouiGroup(backdrop, topSpacing = 13.dp) {
         Column(Modifier.fillMaxWidth().animateContentSize(tween(190))) {
             if (title.isNotEmpty()) {
@@ -189,7 +190,7 @@ private fun ClassroomRoomGrid(
                         CampusCouiDivider()
                         Text(stringResource(R.string.campus_classrooms_more, rooms.size - limit),
                             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { limit += 18 }.padding(16.dp),
-                            color = CampusControlTokens.AccentSchool, fontSize = 13.sp)
+                            color = CampusControlTokens.accentSchool(CouiTheme.isDark), fontSize = 13.sp)
                     }
                 }
             }

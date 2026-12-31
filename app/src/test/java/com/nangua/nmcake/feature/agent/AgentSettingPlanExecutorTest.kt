@@ -233,6 +233,30 @@ class AgentSettingPlanExecutorTest {
         assertTrue(DayAgentPreferences.isWeatherEnabled(app))
     }
 
+    @Test
+    fun adjustmentsAreRejectedWhenTheTableChangedAfterPreview() = runBlocking {
+        val before = repository.snapshot()
+        val previewed = AgentValidatedAction(
+            type = AgentValidatedActionType.SET_ADJUSTMENTS,
+            adjustments = listOf(com.nangua.nmcake.domain.schedule.ScheduleAdjustment("2026-10-02", "2026-10-05", "补课")),
+            expectedAdjustmentsBefore = emptyList(),
+            summary = "设置调休"
+        )
+        repository.saveScheduleAdjustments(
+            before.config.id,
+            before.config.scheduleAdjustmentsJson,
+            com.nangua.nmcake.domain.schedule.encodeScheduleAdjustments(
+                listOf(com.nangua.nmcake.domain.schedule.ScheduleAdjustment("2026-10-03", null, "停课"))
+            )
+        )
+        val changed = repository.snapshot()
+        val result = execute(previewed)
+        assertFalse(result.success)
+        assertTrue(result.message.contains("调休安排"))
+        assertEquals(changed.config, repository.snapshot().config)
+        assertEquals(0, refreshes)
+    }
+
     private suspend fun CoroutineScope.execute(vararg actions: AgentValidatedAction): AgentPlanExecutionResult {
         var result: AgentPlanExecutionResult? = null
         var callbacks = 0

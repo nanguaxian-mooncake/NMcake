@@ -48,6 +48,7 @@ import com.nangua.nmcake.app.ui.home.scene.HomePageMotion
 import com.nangua.nmcake.app.ui.home.scene.HomeSceneRecorder
 import com.nangua.nmcake.core.performance.AppMaterialPreferences
 import com.nangua.nmcake.core.ui.material.LocalVisualEffects
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.nangua.nmcake.feature.campus.ui.CampusControlMotion
 import com.nangua.nmcake.feature.campus.ui.CampusPullState
 import com.nangua.nmcake.feature.campus.ui.buildCampusPanelBlurEffect
@@ -80,6 +81,9 @@ internal fun HomeSceneLayers(
     manager: @Composable BoxScope.() -> Unit,
     page: @Composable BoxScope.() -> Unit
 ) {
+    val couiMaterialEnabled = LocalCouiMaterialEnabled.current
+    val panelMaterialEnabled = Build.VERSION.SDK_INT >= 31 &&
+        !AppMaterialPreferences.effectiveSuperPerformance && couiMaterialEnabled
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -99,8 +103,7 @@ internal fun HomeSceneLayers(
             .fillMaxSize()
             .clipToBounds()
             .then(
-                if (campusPull?.visible == true &&
-                    Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance
+                if (campusPull?.visible == true && panelMaterialEnabled
                 ) campusPanelFilter(
                     pull = campusPull,
                     retainedScene = recorder.layer,
@@ -112,8 +115,7 @@ internal fun HomeSceneLayers(
             )
     ) {
         val usingFastCampusPanel = campusPull?.visible == true &&
-            pickerState.phase is CustomizeUiState.Home && Build.VERSION.SDK_INT >= 31 &&
-            !AppMaterialPreferences.effectiveSuperPerformance
+            pickerState.phase is CustomizeUiState.Home && panelMaterialEnabled
         // Reflect the edges around the same fixed centre as the scaled home and its card samples.
         // Skipped when campusPanelFilter owns the pre-recorded mirrored downsampled surface.
         if (!usingFastCampusPanel) Spacer(

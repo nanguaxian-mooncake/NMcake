@@ -147,6 +147,66 @@ class EduWebResourceInterceptorTest {
         }
     }
 
+    @Test fun subresourceRedirectIsFollowedAcrossOriginsWithoutCredentialHeaders() {
+        MockWebServer().use { portal ->
+            MockWebServer().use { cdn ->
+                portal.start()
+                cdn.start()
+                val page = portal.url("/eams/home").toString()
+                val asset = portal.url("/static/app.js").toString()
+                val loader = interceptor()
+                loader.policy.recordNavigation(page, "GET")
+                assertTrue(loader.policy.enable(page))
+                val cdnAsset = cdn.url("/cdn/app.js").toString()
+                CookieManager.getInstance().setCookie(cdnAsset, "cdn_session=fresh; Path=/")
+                portal.enqueue(
+                    MockResponse().setResponseCode(302)
+                        .setHeader("Set-Cookie", "hop=1; Path=/")
+                        .setHeader("Location", cdnAsset)
+                )
+                cdn.enqueue(MockResponse().setHeader("Content-Type", "text/javascript").setBody("window.app = 1;"))
+                val response = loader.intercept(request(asset, main = false, headers = mapOf(
+                    "Sec-Fetch-Dest" to "script",
+                    "X-Requested-With" to "com.nangua.nmcake",
+                    "Authorization" to "Bearer secret",
+                    "Origin" to "https://portal.example.edu",
+                    "Referer" to page
+                )), "browser")!!
+                assertEquals(200, response.statusCode)
+                assertEquals("window.app = 1;", response.data.bufferedReader().use { it.readText() })
+                assertEquals(1, portal.requestCount)
+                assertEquals(1, cdn.requestCount)
+                val cdnRequest = cdn.takeRequest()
+                assertNull(cdnRequest.getHeader("Authorization"))
+                assertNull(cdnRequest.getHeader("Origin"))
+                assertNull(cdnRequest.getHeader("X-Requested-With"))
+                assertTrue(cdnRequest.getHeader("Cookie").orEmpty().contains("cdn_session=fresh"))
+                assertEquals(page, cdnRequest.getHeader("Referer"))
+                assertTrue(CookieManager.getInstance().getCookie(asset).orEmpty().contains("hop=1"))
+            }
+        }
+    }
+
+    @Test fun subresourceRedirectLoopsStopAtTheHopLimit() {
+        MockWebServer().use { portal ->
+            portal.start()
+            val page = portal.url("/eams/home").toString()
+            val asset = portal.url("/static/loop.js").toString()
+            val loader = interceptor()
+            loader.policy.recordNavigation(page, "GET")
+            assertTrue(loader.policy.enable(page))
+            repeat(MaxEduResourceRedirects + 1) { index ->
+                portal.enqueue(
+                    MockResponse().setResponseCode(302)
+                        .setHeader("Location", "/static/loop.js?hop=${index + 1}")
+                )
+            }
+            assertNull(loader.intercept(request(asset, main = false,
+                headers = mapOf("Sec-Fetch-Dest" to "script")), "browser"))
+            assertEquals(MaxEduResourceRedirects + 1, portal.requestCount)
+        }
+    }
+
     @Test fun postNavigationCannotBeForwardedOrAutomaticallyReplayedEvenAtTheSameUrl() {
         val loader = interceptor()
         val page = "https://school.example/login"

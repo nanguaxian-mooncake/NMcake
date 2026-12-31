@@ -48,27 +48,37 @@ internal fun shouldRecoverEduResourceHttpError(status: Int): Boolean =
     status >= 400 && status != 404
 
 internal fun shouldAttemptEduResourceRecovery(
-    nativeRequestedWithStripped: Boolean,
     isForMainFrame: Boolean,
     status: Int,
     requestUrl: String?,
     pageUrl: String?,
     requestHeaders: Map<String, String>
 ): Boolean {
-    if (nativeRequestedWithStripped || isForMainFrame) return false
+    if (isForMainFrame) return false
     return shouldRecoverEduResourceHttpError(status) &&
         eduWebOrigin(requestUrl) == eduWebOrigin(pageUrl) &&
         isEduStyleOrScript(requestUrl.orEmpty(), requestHeaders)
 }
 
+/** Transport failures on a same-origin script/style also justify enabling the compatibility transport. */
+internal fun shouldAttemptEduNetworkRecovery(
+    isForMainFrame: Boolean,
+    requestUrl: String?,
+    pageUrl: String?,
+    requestHeaders: Map<String, String>
+): Boolean {
+    if (isForMainFrame) return false
+    return eduWebOrigin(requestUrl) == eduWebOrigin(pageUrl) &&
+        isEduStyleOrScript(requestUrl.orEmpty(), requestHeaders)
+}
+
 internal fun shouldAttemptConsoleResourceRecovery(
-    nativeRequestedWithStripped: Boolean,
     level: ConsoleMessage.MessageLevel?,
     message: String?,
     sourceId: String?,
     pageUrl: String?
 ): Boolean {
-    if (nativeRequestedWithStripped || level != ConsoleMessage.MessageLevel.ERROR) return false
+    if (level != ConsoleMessage.MessageLevel.ERROR) return false
     return isMissingEduScript(message.orEmpty()) &&
         (sourceId.isNullOrBlank() || eduWebOrigin(sourceId) == eduWebOrigin(pageUrl))
 }
@@ -105,8 +115,7 @@ internal class WebCompatDelegate(
     private val webView: WebView,
     val cookies: CookieManager,
     desktop: Boolean,
-    private val onMessage: (String) -> Unit = {},
-    private val nativeRequestedWithStripped: Boolean = false
+    private val onMessage: (String) -> Unit = {}
 ) {
     private var desktopMode = desktop
     private val documentStartSupported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
@@ -207,7 +216,6 @@ internal class WebCompatDelegate(
 
     fun onHttpError(request: WebResourceRequest, status: Int) {
         if (shouldAttemptEduResourceRecovery(
-                nativeRequestedWithStripped = nativeRequestedWithStripped,
                 isForMainFrame = request.isForMainFrame,
                 status = status,
                 requestUrl = request.url.toString(),
@@ -219,9 +227,20 @@ internal class WebCompatDelegate(
         }
     }
 
+    fun onNetworkError(request: WebResourceRequest) {
+        if (shouldAttemptEduNetworkRecovery(
+                isForMainFrame = request.isForMainFrame,
+                requestUrl = request.url.toString(),
+                pageUrl = webView.url,
+                requestHeaders = request.requestHeaders
+            )
+        ) {
+            recoverResources()
+        }
+    }
+
     fun onConsoleMessage(message: ConsoleMessage) {
         if (shouldAttemptConsoleResourceRecovery(
-                nativeRequestedWithStripped = nativeRequestedWithStripped,
                 level = message.messageLevel(),
                 message = message.message(),
                 sourceId = message.sourceId(),

@@ -76,7 +76,7 @@ internal class AppUpdateSession(
         val token = ++checkToken
         checkJob?.cancel()
         dialog = AppUpdateDialog.Checking
-        if (markDailyCheck) GiteeAppUpdater.markDailyCheckStarted(context)
+        if (markDailyCheck) GiteeAppUpdater.markCheckStarted(context)
         checkJob = scope.launch {
             try {
                 val result = GiteeAppUpdater.checkForUpdate(context, versionName)
@@ -98,6 +98,12 @@ internal class AppUpdateSession(
                 if (token == checkToken) checkJob = null
             }
         }
+    }
+
+    fun ignoreUpdate(release: GiteeReleaseInfo) {
+        GiteeAppUpdater.ignoreRelease(context, release.tagName)
+        availableRelease = null
+        if (dialog is AppUpdateDialog.Available) dialog = null
     }
 
     fun downloadAndInstall(release: GiteeReleaseInfo) {
@@ -142,9 +148,9 @@ internal class AppUpdateSession(
         if (!loaded || !AppDistribution.supportsSelfUpdate) return
         GiteeAppUpdater.restoreCachedStatus(context, versionName)
         if (!enabled || !OnboardingConsentStore.hasPrivacyConsent(context) ||
-            !GiteeAppUpdater.shouldRunDailyCheck(context)) return
+            !GiteeAppUpdater.shouldCheckOnColdStart(context)) return
         val token = checkToken
-        GiteeAppUpdater.markDailyCheckStarted(context)
+        GiteeAppUpdater.markCheckStarted(context)
         GiteeAppUpdater.checkForUpdate(context, versionName).onSuccess { result ->
             GiteeAppUpdater.recordCheckResult(context, result)
             if (token == checkToken && dialog == null && result is GiteeUpdateCheckResult.UpdateAvailable) {
@@ -190,6 +196,7 @@ internal fun AppUpdateDialogHost(
         onDismiss = session::dismiss,
         onRetry = onRetry,
         onDownload = session::downloadAndInstall,
+        onIgnore = session::ignoreUpdate,
         onOpenRelease = onOpenRelease,
         onOpenBackup = onOpenBackup,
         onRequestInstallPermission = {

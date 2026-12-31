@@ -418,7 +418,7 @@ object AiImportTaskManager {
         enqueueImport(appContext, taskId, interaction, settings, "AI 修改任务未完成") {
             runRevision(baseDraft, instruction, baseProgress, historicalEntryId, effectiveQuotaActionId)
         }
-        AiImportForegroundService.start(appContext, taskId, "正在整理输入")
+        startForegroundOrRollback(appContext, taskId)
         return taskId
     }
 
@@ -484,8 +484,22 @@ object AiImportTaskManager {
                 request(interaction, phase, reasoning)
             }
         }
-        AiImportForegroundService.start(appContext, taskId, "正在整理输入")
+        startForegroundOrRollback(appContext, taskId)
         return taskId
+    }
+
+    /** The queued task must not stay pending if Android refuses to start its foreground service. */
+    private fun startForegroundOrRollback(context: Context, taskId: String): Boolean {
+        val error = runCatching {
+            AiImportForegroundService.start(context, taskId, "正在整理输入")
+        }.exceptionOrNull() ?: return true
+        runs.cancel(taskId)
+        runs.mailbox(taskId)?.pause()
+        releaseSlotIfMatching(taskId)
+        AiEduImportProgressSession.updateActiveTask(taskId) {
+            it.copy(finished = true, error = "无法启动后台导入任务：${error.message ?: "未知错误"}")
+        }
+        return false
     }
 
     // The process scope owns the workflow. The service may be recreated during an import.

@@ -124,7 +124,7 @@ internal fun AutoRefreshReviewHost(
             if (!review.termChanged || !useTerm || review.afterTerm.totalWeeks >= review.beforeTerm.totalWeeks) {
                 null
             } else {
-                val projected = mergeReviewedRefresh(review.before, differences, selected)
+                val projected = mergeReviewedRefresh(review.before, differences, selected, review.allowRemovals)
                     .map { it.entity(review.scheduleId) }
                 val hidden = coursesOutsideShortenedTerm(
                     projected,

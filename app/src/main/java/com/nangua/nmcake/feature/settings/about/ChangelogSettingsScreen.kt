@@ -52,6 +52,6 @@ fun ChangelogSettingsScreen(
 }
 
 /** 历史日志只展示 NMcake课程表 自己的版本，不合并原项目 SleepDown 的更新历史。 */
-private val NmcakeReleaseHistory = listOf("1.0.2", "1.0.1", "1.0.0")
+private val NmcakeReleaseHistory = listOf("1.0.3", "1.0.2", "1.0.1", "1.0.0")
 internal val BundledHistoryVersions = (listOf(CurrentReleaseVersion) + NmcakeReleaseHistory).distinct()
 private data class ReleaseHistoryEntry(val version: String, val body: String)

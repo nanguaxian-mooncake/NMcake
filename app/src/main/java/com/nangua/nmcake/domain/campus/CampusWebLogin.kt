@@ -30,14 +30,18 @@ private fun portalOrigin(url: String): String? {
 internal fun campusPortalCookies(entry: String, page: String, read: (String) -> String?): String? {
     val origin = portalOrigin(entry) ?: return null
     val values = linkedMapOf<String, String>()
-    fun collect(url: String) {
+    fun collect(url: String, overrideExisting: Boolean) {
+        val seen = mutableSetOf<String>()
         for (item in read(url).orEmpty().split(';')) {
             val name = item.substringBefore('=', "").trim()
-            if (name.isNotEmpty()) values[name] = item.trim()
+            if (name.isEmpty() || !seen.add(name)) continue
+            // Chromium lists a URL's cookies from the longest path to the shortest, so the first
+            // occurrence is the most specific value; a trailing root-path cookie must not win.
+            if (overrideExisting || name !in values) values[name] = item.trim()
         }
     }
-    collect(entry)
-    if (page != entry && portalOrigin(page) == origin) collect(page)
+    collect(entry, overrideExisting = false)
+    if (page != entry && portalOrigin(page) == origin) collect(page, overrideExisting = true)
     return values.values.joinToString("; ").ifBlank { null }
 }
 

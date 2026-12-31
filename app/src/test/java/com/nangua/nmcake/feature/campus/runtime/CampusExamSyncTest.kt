@@ -59,8 +59,46 @@ class CampusExamSyncTest {
         assertEquals(listOf(2, 3, 4), exam.periods)
         assertEquals("09:00", exam.customStartTime)
         assertEquals("11:00", exam.customEndTime)
-        assertEquals("campus_exam:demo_pack:ex_math", exam.externalKey)
+        assertEquals("campus_exam:demo_pack:default:2026-03-11:ex_math", exam.externalKey)
         assertEquals(3, exam.scheduleId)
+    }
+
+    @Test
+    fun examKeysBindAccountAndDateAndWeekGridUsesTheTermStartDate() {
+        val config = defaultConfig().copy(
+            id = 3,
+            totalWeeks = 20,
+            termStartDate = "2026-03-02",
+            autoCurrentWeek = false,
+        )
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45", 3))
+        val entry = CampusExamEntry(
+            id = "ex_1",
+            title = "大学英语",
+            date = "2026-03-05",
+            startTime = "09:00",
+            endTime = "",
+            location = "",
+            seat = "",
+            note = "",
+        )
+        val mapped = mapCampusExamsToCourses("demo_pack", listOf(entry), config, periods, accountKey = "acc123")
+        val exam = mapped.single()
+        assertEquals(listOf(1), exam.weeks)
+        assertEquals(4, exam.weekday)
+        assertEquals("campus_exam:demo_pack:acc123:2026-03-05:ex_1", exam.externalKey)
+        // A single clock is kept as the start; the end is not invented.
+        assertNull(exam.customStartTime)
+        assertNull(exam.customEndTime)
+        assertEquals(listOf(1), exam.periods)
+        // Weeks beyond totalWeeks are not synced.
+        val farExam = entry.copy(id = "ex_far", date = "2026-12-01")
+        assertEquals(0, mapCampusExamsToCourses("demo_pack", listOf(farExam), config, periods).size)
+        // Account hashing is stable and never exposes credentials.
+        val key = campusExamAccountKey(mapOf("username" to "2024001", "password" to "secret"))
+        assertEquals(key, campusExamAccountKey(mapOf("password" to "secret", "username" to "2024001")))
+        assertEquals(false, key.contains("secret"))
+        assertEquals("default", campusExamAccountKey(emptyMap()))
     }
 
     @Test

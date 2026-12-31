@@ -29,14 +29,19 @@ internal data class PendingScheduleRefresh(
     val beforeTerm: RefreshTerm,
     val afterTerm: RefreshTerm,
     val timingKey: String,
-    val manuallyOpened: Boolean = false
+    val manuallyOpened: Boolean = false,
+    /** False when the fetch skipped rows: removals and week shortenings stay disabled. */
+    val allowRemovals: Boolean = true
 ) {
     val differences get(): List<RefreshDifference> {
         // Legacy rows may not yet carry a clock snapshot. Compare their actual current clock,
         // while retaining the untouched stored row for both the guard and "keep original".
         val raw = before.associateBy { it.id }
-        return refreshDifferences(before.map { it.copy(originalTimes = beforeOriginalTimes[it.id] ?: it.originalTimes) }, after)
-            .map { it.copy(before = it.before?.let { row -> raw.getValue(row.id) }) }
+        return refreshDifferences(
+            before.map { it.copy(originalTimes = beforeOriginalTimes[it.id] ?: it.originalTimes) },
+            after,
+            allowRemovals = allowRemovals,
+        ).map { it.copy(before = it.before?.let { row -> raw.getValue(row.id) }) }
     }
     val termChanged get() = beforeTerm != afterTerm
     val count get() = differences.size + if (termChanged) 1 else 0
@@ -84,6 +89,7 @@ internal data class PendingScheduleRefresh(
             courses: List<CourseEntity>,
             config: ScheduleConfigEntity,
             manuallyOpened: Boolean = true,
+            allowRemovals: Boolean = true,
         ): PendingScheduleRefresh {
             val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
             return PendingScheduleRefresh(
@@ -99,6 +105,7 @@ internal data class PendingScheduleRefresh(
                 afterTerm = RefreshTerm.from(config),
                 timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog),
                 manuallyOpened = manuallyOpened,
+                allowRemovals = allowRemovals,
             )
         }
 

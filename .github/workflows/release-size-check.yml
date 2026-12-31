@@ -1,0 +1,47 @@
+name: Release APK size check
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      apk:
+        description: Path to an APK in the workspace (defaults to the release asset)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  size:
+    name: APK size regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test size report script
+        run: python3 -m unittest scripts/tests/test_report_apk_size.py
+      - name: Download release APK
+        if: ${{ inputs.apk == '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p build/apk
+          gh release download "$TAG" --pattern '*.apk' --dir build/apk
+      - name: Check APK size against baseline
+        env:
+          APK_INPUT: ${{ inputs.apk }}
+        run: |
+          if [ -n "$APK_INPUT" ]; then
+            apk="$APK_INPUT"
+          else
+            apk="$(find build/apk -name '*.apk' | head -n 1)"
+          fi
+          python3 scripts/report_apk_size.py --apk "$apk" --baseline scripts/apk-size-baseline.json

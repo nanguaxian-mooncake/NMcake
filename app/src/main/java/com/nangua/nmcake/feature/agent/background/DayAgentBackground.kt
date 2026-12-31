@@ -14,43 +14,71 @@ import com.nangua.nmcake.core.identity.applyAppNotificationIcon
 import com.nangua.nmcake.feature.agent.*
 
 open class DayAgentForegroundServiceHost : Service() {
+    private val activeRuns = mutableSetOf<String>()
+
     override fun onCreate() {
         super.onCreate()
         createChannels()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val token = intent?.getStringExtra(EXTRA_TOKEN).orEmpty()
         when (intent?.action) {
             ACTION_COMPLETE -> {
                 val alert = intent.getBooleanExtra(EXTRA_ALERT, true)
-                stopRunningNotification()
+                val remaining = removeRun(token)
                 if (alert) {
                     notificationManager.notify(RESULT_NOTIFICATION_ID, completedNotification())
                 }
-                stopSelf()
+                stopIfNoRuns(remaining, startId)
             }
             ACTION_FAILED -> {
                 val alert = intent.getBooleanExtra(EXTRA_ALERT, true)
                 val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
-                stopRunningNotification()
+                val remaining = removeRun(token)
                 if (alert) {
                     notificationManager.notify(
                         RESULT_NOTIFICATION_ID,
                         failedNotification(message)
                     )
                 }
-                stopSelf()
+                stopIfNoRuns(remaining, startId)
             }
             ACTION_CANCEL -> {
-                stopRunningNotification()
-                stopSelf()
+                stopIfNoRuns(removeRun(token), startId)
             }
-            else -> startForeground(RUNNING_NOTIFICATION_ID, runningNotification())
+            else -> {
+                activeRuns += token
+                val started = runCatching {
+                    startForeground(RUNNING_NOTIFICATION_ID, runningNotification())
+                }
+                if (started.isFailure) {
+                    activeRuns -= token
+                    stopSelf(startId)
+                }
+            }
         }
         return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        activeRuns.clear()
+        super.onDestroy()
+    }
+
+    /** Returns whether any run still needs the foreground notification. */
+    private fun removeRun(token: String): Boolean {
+        if (token.isEmpty()) activeRuns.clear() else activeRuns.remove(token)
+        return activeRuns.isNotEmpty()
+    }
+
+    private fun stopIfNoRuns(remaining: Boolean, startId: Int) {
+        if (remaining) return
+        stopRunningNotification()
+        stopSelf(startId)
+    }
 
     private val notificationManager: NotificationManager
         get() = getSystemService(NotificationManager::class.java)
@@ -152,39 +180,46 @@ open class DayAgentForegroundServiceHost : Service() {
         private val ACTION_CANCEL = "${BuildConfig.APPLICATION_ID}.action.DAY_AGENT_CANCEL"
         private const val EXTRA_ALERT = "alert_user"
         private const val EXTRA_MESSAGE = "message"
+        private const val EXTRA_TOKEN = "run_token"
         private const val RUNNING_CHANNEL_ID = "day_agent_running"
         private const val RESULT_CHANNEL_ID = "day_agent_result"
         private const val RUNNING_NOTIFICATION_ID = 20260731
         private const val RESULT_NOTIFICATION_ID = 20260732
-        fun startThinking(context: Context) {
+        fun startThinking(context: Context): String {
+            val token = java.util.UUID.randomUUID().toString()
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, DayAgentForegroundService::class.java)
                     .setAction(ACTION_START)
+                    .putExtra(EXTRA_TOKEN, token)
             )
+            return token
         }
 
-        fun finishThinking(context: Context, alertUser: Boolean) {
+        fun finishThinking(context: Context, token: String, alertUser: Boolean) {
             context.startService(
                 Intent(context, DayAgentForegroundService::class.java)
                     .setAction(ACTION_COMPLETE)
+                    .putExtra(EXTRA_TOKEN, token)
                     .putExtra(EXTRA_ALERT, alertUser)
             )
         }
 
-        fun failThinking(context: Context, message: String, alertUser: Boolean) {
+        fun failThinking(context: Context, token: String, message: String, alertUser: Boolean) {
             context.startService(
                 Intent(context, DayAgentForegroundService::class.java)
                     .setAction(ACTION_FAILED)
+                    .putExtra(EXTRA_TOKEN, token)
                     .putExtra(EXTRA_MESSAGE, message)
                     .putExtra(EXTRA_ALERT, alertUser)
             )
         }
 
-        fun cancelThinking(context: Context) {
+        fun cancelThinking(context: Context, token: String) {
             context.startService(
                 Intent(context, DayAgentForegroundService::class.java)
                     .setAction(ACTION_CANCEL)
+                    .putExtra(EXTRA_TOKEN, token)
             )
         }
     }

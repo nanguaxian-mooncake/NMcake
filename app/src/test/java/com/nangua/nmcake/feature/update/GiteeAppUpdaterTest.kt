@@ -110,6 +110,19 @@ class GiteeAppUpdaterTest {
         assertEquals(latest, GiteeAppUpdater.selectLatestAssetRelease(candidates.take(3).reversed()))
     }
 
+    @Test
+    fun coldStartChecksAreThrottledToThirtyMinutes() {
+        val minute = 60_000L
+        val start = 1_800_000_000_000L
+        assertTrue(GiteeAppUpdater.isCheckDue(0L, start))
+        assertFalse(GiteeAppUpdater.isCheckDue(start, start))
+        assertFalse(GiteeAppUpdater.isCheckDue(start, start + 29 * minute))
+        assertTrue(GiteeAppUpdater.isCheckDue(start, start + 30 * minute))
+        assertTrue(GiteeAppUpdater.isCheckDue(start, start + 31 * minute))
+        // A clock moved backwards must not suppress the next check indefinitely.
+        assertTrue(GiteeAppUpdater.isCheckDue(start, start - minute))
+    }
+
     private fun release(tag: String, prerelease: Boolean = false) =
         GiteeReleaseInfo(tag, tag, "", "app.apk", "https://example.test/app.apk", "", prerelease)
 

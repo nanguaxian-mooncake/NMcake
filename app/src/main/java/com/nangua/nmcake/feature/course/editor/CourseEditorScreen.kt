@@ -146,6 +146,9 @@ fun NormalizedCourseEditorScreen(
     var pendingCleanKeys by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
         mutableStateOf<Set<Long>>(emptySet())
     }
+    var mergeConflictsByKey by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
+        mutableStateOf<Map<Long, Set<CourseEditorDraftField>>>(emptyMap())
+    }
     LaunchedEffect(initialDraftsByKey) {
         val merged = mergeCourseEditorDrafts(
             previousBaseline = baselineByKey,
@@ -154,8 +157,9 @@ fun NormalizedCourseEditorScreen(
             forceCleanKeys = pendingCleanKeys,
         )
         baselineByKey = initialDraftsByKey
-        draftsByKey = merged
+        draftsByKey = merged.drafts
         pendingCleanKeys = emptySet()
+        mergeConflictsByKey = merged.conflicts
     }
     val savedNonce = pageSync?.lastSavedPageNonce ?: 0
     LaunchedEffect(savedNonce) {
@@ -216,6 +220,7 @@ fun NormalizedCourseEditorScreen(
         val key = pageKey(page)
         draftsByKey = draftsByKey + (key to next)
         if (key in pendingCleanKeys) pendingCleanKeys = pendingCleanKeys - key
+        if (key in mergeConflictsByKey) mergeConflictsByKey = mergeConflictsByKey - key
     }
 
     fun savePage(page: Int) {
@@ -296,6 +301,9 @@ fun NormalizedCourseEditorScreen(
             val hidden = visibleCourse?.arrangementProjection?.hiddenPeriods.orEmpty()
             val originalTimes = course?.originalTimeSegments().orEmpty().joinToString("；") { "${it.start}–${it.end}" }
             val pageContext = listOfNotNull(contextMessage?.takeIf { group.courses.any { it.id == initialCourse?.id } },
+                if (mergeConflictsByKey[group.representative?.id ?: Long.MIN_VALUE].orEmpty().isNotEmpty()) {
+                    strings.getString(R.string.course_edit_merge_conflict)
+                } else null,
                 if (hidden.isNotEmpty()) buildString {
                             append(strings.getString(R.string.course_original_periods,
                                 course?.periods?.joinToString(strings.getString(R.string.list_separator))))
@@ -450,19 +458,88 @@ fun NormalizedCourseEditorScreen(
     }
 }
 
+internal enum class CourseEditorDraftField {
+    NAME, TEACHER, LOCATION, WEEKDAYS, PERIOD_START, PERIOD_END,
+    CUSTOM_START_TIME, CUSTOM_END_TIME, CUSTOM_COLOR, WEEKS, PARITY, NOTE,
+    CUSTOM_PERIOD_TIMES, CUSTOM_LESSON_TIMES_EDITED, PERIOD_RANGE_EDITED,
+    INDEPENDENT_PERIOD_SCHEME, CREDIT, TIMING_SELECTION_EDITED, ITEM_TYPE,
+    EXTERNAL_KEY, REMINDER_ENABLED, REMINDER_LEAD_MINUTES
+}
+
+internal data class CourseEditorDraftMerge(
+    val draft: CourseEditorDraft,
+    val conflicts: Set<CourseEditorDraftField> = emptySet()
+)
+
+internal data class CourseEditorDraftsMerge(
+    val drafts: Map<Long, CourseEditorDraft>,
+    val conflicts: Map<Long, Set<CourseEditorDraftField>> = emptyMap()
+)
+
+/** Field-level 3-way merge: only fields both sides changed differently conflict, and the local edit wins. */
+internal fun mergeCourseEditorDraft(
+    baseline: CourseEditorDraft,
+    local: CourseEditorDraft,
+    incoming: CourseEditorDraft
+): CourseEditorDraftMerge {
+    val conflicts = linkedSetOf<CourseEditorDraftField>()
+    fun <T> pick(field: CourseEditorDraftField, base: T, mine: T, theirs: T): T = when {
+        mine == theirs -> mine
+        mine == base -> theirs
+        theirs == base -> mine
+        else -> {
+            conflicts += field
+            mine
+        }
+    }
+    val draft = CourseEditorDraft(
+        name = pick(CourseEditorDraftField.NAME, baseline.name, local.name, incoming.name),
+        teacher = pick(CourseEditorDraftField.TEACHER, baseline.teacher, local.teacher, incoming.teacher),
+        location = pick(CourseEditorDraftField.LOCATION, baseline.location, local.location, incoming.location),
+        weekdays = pick(CourseEditorDraftField.WEEKDAYS, baseline.weekdays, local.weekdays, incoming.weekdays),
+        periodStart = pick(CourseEditorDraftField.PERIOD_START, baseline.periodStart, local.periodStart, incoming.periodStart),
+        periodEnd = pick(CourseEditorDraftField.PERIOD_END, baseline.periodEnd, local.periodEnd, incoming.periodEnd),
+        customStartTime = pick(CourseEditorDraftField.CUSTOM_START_TIME, baseline.customStartTime, local.customStartTime, incoming.customStartTime),
+        customEndTime = pick(CourseEditorDraftField.CUSTOM_END_TIME, baseline.customEndTime, local.customEndTime, incoming.customEndTime),
+        customColorArgb = pick(CourseEditorDraftField.CUSTOM_COLOR, baseline.customColorArgb, local.customColorArgb, incoming.customColorArgb),
+        weeks = pick(CourseEditorDraftField.WEEKS, baseline.weeks, local.weeks, incoming.weeks),
+        parity = pick(CourseEditorDraftField.PARITY, baseline.parity, local.parity, incoming.parity),
+        note = pick(CourseEditorDraftField.NOTE, baseline.note, local.note, incoming.note),
+        customPeriodTimes = pick(CourseEditorDraftField.CUSTOM_PERIOD_TIMES, baseline.customPeriodTimes, local.customPeriodTimes, incoming.customPeriodTimes),
+        customLessonTimesEdited = pick(CourseEditorDraftField.CUSTOM_LESSON_TIMES_EDITED, baseline.customLessonTimesEdited, local.customLessonTimesEdited, incoming.customLessonTimesEdited),
+        periodRangeEdited = pick(CourseEditorDraftField.PERIOD_RANGE_EDITED, baseline.periodRangeEdited, local.periodRangeEdited, incoming.periodRangeEdited),
+        independentPeriodSchemeId = pick(CourseEditorDraftField.INDEPENDENT_PERIOD_SCHEME, baseline.independentPeriodSchemeId, local.independentPeriodSchemeId, incoming.independentPeriodSchemeId),
+        credit = pick(CourseEditorDraftField.CREDIT, baseline.credit, local.credit, incoming.credit),
+        timingSelectionEdited = pick(CourseEditorDraftField.TIMING_SELECTION_EDITED, baseline.timingSelectionEdited, local.timingSelectionEdited, incoming.timingSelectionEdited),
+        itemType = pick(CourseEditorDraftField.ITEM_TYPE, baseline.itemType, local.itemType, incoming.itemType),
+        externalKey = pick(CourseEditorDraftField.EXTERNAL_KEY, baseline.externalKey, local.externalKey, incoming.externalKey),
+        reminderEnabled = pick(CourseEditorDraftField.REMINDER_ENABLED, baseline.reminderEnabled, local.reminderEnabled, incoming.reminderEnabled),
+        reminderLeadMinutes = pick(CourseEditorDraftField.REMINDER_LEAD_MINUTES, baseline.reminderLeadMinutes, local.reminderLeadMinutes, incoming.reminderLeadMinutes)
+    )
+    return CourseEditorDraftMerge(draft, conflicts)
+}
+
 internal fun mergeCourseEditorDrafts(
     previousBaseline: Map<Long, CourseEditorDraft>,
     previousDrafts: Map<Long, CourseEditorDraft>,
     incoming: Map<Long, CourseEditorDraft>,
     forceCleanKeys: Set<Long> = emptySet(),
-): Map<Long, CourseEditorDraft> = incoming.mapValues { (key, fresh) ->
-    if (key in forceCleanKeys) {
-        fresh
-    } else {
-        val oldBase = previousBaseline[key]
-        val oldDraft = previousDrafts[key]
-        if (oldDraft != null && oldBase != null && oldDraft != oldBase) oldDraft else fresh
+): CourseEditorDraftsMerge {
+    val conflicts = mutableMapOf<Long, Set<CourseEditorDraftField>>()
+    val drafts = incoming.mapValues { (key, fresh) ->
+        if (key in forceCleanKeys) {
+            fresh
+        } else {
+            val oldBase = previousBaseline[key]
+            val oldDraft = previousDrafts[key]
+            if (oldDraft != null && oldBase != null && oldDraft != oldBase) {
+                val merged = mergeCourseEditorDraft(oldBase, oldDraft, fresh)
+                if (merged.conflicts.isNotEmpty()) conflicts[key] = merged.conflicts
+                merged.draft
+            } else fresh
+        }
     }
+    return CourseEditorDraftsMerge(drafts, conflicts)
 }
 
 @Composable

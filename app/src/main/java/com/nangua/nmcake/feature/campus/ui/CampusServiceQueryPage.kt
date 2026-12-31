@@ -149,6 +149,7 @@ private fun CampusQueryContent(
     var request by remember { mutableStateOf<Map<String, String>?>(values.takeIf { service.parameters.isEmpty() }) }
     var result by remember { mutableStateOf<List<CampusRecord>?>(null) }
     var failure by remember { mutableStateOf<Int?>(null) }
+    var failureDetail by remember { mutableStateOf<String?>(null) }
     val dependencies = queryFields.mapNotNull { field ->
         val source = field.source
         if (source != null || field.widget == CampusQueryWidget.TIME) {
@@ -187,6 +188,7 @@ private fun CampusQueryContent(
         request = null
         result = null
         failure = null
+        failureDetail = null
     }
 
     LaunchedEffect(request) {
@@ -204,6 +206,7 @@ private fun CampusQueryContent(
                 else if (error is CampusSessionExpiredException ||
                     (error is CampusHttpException && error.status in listOf(401, 403))
                 ) R.string.campus_classrooms_expired else R.string.campus_classrooms_failed
+                failureDetail = error.message?.trim()?.takeIf { it.isNotEmpty() }
             }
         } finally {
             if (request === input) request = null
@@ -236,6 +239,7 @@ private fun CampusQueryContent(
         focus.clearFocus()
         result = null
         failure = null
+        failureDetail = null
         adjusting = false
         request = inputValues
     }
@@ -267,7 +271,7 @@ private fun CampusQueryContent(
     ) {
         item("filters") {
             val fields = if (destination == null) queryFields else queryFields.filterNot { field ->
-                field.key == "building" || field.key == "campus" || (building == null && !adjusting && failure == null && rows?.isEmpty() != true &&
+                field.key == "building" || field.key == "campus" || (building == null && !adjusting && failure == null &&
                     (field.widget == CampusQueryWidget.DATE || field.widget == CampusQueryWidget.TIME))
             }
             if (classrooms) ClassroomFilters(
@@ -325,11 +329,28 @@ private fun CampusQueryContent(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), backdrop = backdrop, onClick = onEditProfile,
             )
             failure?.let {
-                if (service.auth.independent == null) {
+                val baseMessage = stringResource(it)
+                val message = listOfNotNull(
+                    baseMessage,
+                    failureDetail?.takeIf { detail -> classrooms && detail != baseMessage },
+                ).joinToString("\n")
+                if (classrooms) {
                     CampusCouiEmptyGroup(
-                        stringResource(it), backdrop, stringResource(R.string.campus_action_go_school), onOpenSchoolAccount,
+                        message, backdrop, stringResource(R.string.campus_action_retry),
+                        onAction = { if (canSubmit) submit() },
                     )
-                } else CampusCouiNoticeGroup(stringResource(it), backdrop, isError = true)
+                    if (service.auth.independent == null) CampusCouiButton(
+                        text = stringResource(R.string.campus_action_go_school),
+                        primary = false,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                        backdrop = backdrop,
+                        onClick = onOpenSchoolAccount,
+                    )
+                } else if (service.auth.independent == null) {
+                    CampusCouiEmptyGroup(
+                        message, backdrop, stringResource(R.string.campus_action_go_school), onOpenSchoolAccount,
+                    )
+                } else CampusCouiNoticeGroup(message, backdrop, isError = true)
             }
             if (rows?.isEmpty() == true) CampusCouiEmptyGroup(
                 stringResource(if (classrooms) R.string.campus_classrooms_empty else R.string.campus_utilities_empty), backdrop,

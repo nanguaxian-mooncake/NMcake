@@ -1,6 +1,7 @@
 package com.nangua.nmcake.feature.settings
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -92,13 +95,23 @@ private fun GlowMaterialsPreviewCard(
     darkTheme: Boolean,
     contourGlow: Boolean,
     modifier: Modifier = Modifier,
+) = GlowPreviewLayout(darkTheme, contourGlow, modifier)
+
+/** Layered preview: the theme base image stays mounted and only the contour stroke overlay fades. */
+@Composable
+internal fun GlowPreviewLayout(
+    darkTheme: Boolean,
+    contourGlow: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    val previewRes = when {
-        darkTheme && contourGlow -> R.drawable.glow_material_stroke_on_dark
-        darkTheme -> R.drawable.glow_material_stroke_off_dark
-        contourGlow -> R.drawable.glow_material_stroke_on_light
-        else -> R.drawable.glow_material_stroke_off_light
-    }
+    val baseRes = if (darkTheme) R.drawable.glow_material_preview_dark else R.drawable.glow_material_preview_light
+    val overlayRes = if (darkTheme) R.drawable.glow_material_stroke_overlay_dark
+    else R.drawable.glow_material_stroke_overlay_light
+    val overlayAlpha by animateFloatAsState(
+        targetValue = if (contourGlow) 1f else 0f,
+        animationSpec = tween(180),
+        label = "glow-preview-stroke-overlay",
+    )
     val previewDescription = stringResource(R.string.settings_detail_material_preview)
 
     Box(
@@ -108,16 +121,17 @@ private fun GlowMaterialsPreviewCard(
             .clip(CouiShape(20.dp))
             .semantics { contentDescription = previewDescription },
     ) {
-        Crossfade(
-            targetState = previewRes,
-            label = "glow-materials-preview"
-        ) { drawableRes ->
-            Image(
-                painter = painterResource(drawableRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        Image(
+            painter = painterResource(baseRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Image(
+            painter = painterResource(overlayRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = overlayAlpha }
+        )
     }
 }

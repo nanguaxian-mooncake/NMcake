@@ -233,7 +233,7 @@ private fun ClassroomPeriods(
             Text(classroomSpanLabel(selected, periods) ?: stringResource(R.string.campus_classrooms_pick_period),
                 fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onSurface, modifier = Modifier.weight(1f))
             Text(stringResource(R.string.campus_classrooms_all_day),
-                color = if (selected == null) CampusControlTokens.AccentSchool else colors.onSurfaceVariant,
+                color = if (selected == null) CampusControlTokens.accentSchool(CouiTheme.isDark) else colors.onSurfaceVariant,
                 fontSize = 13.sp, modifier = Modifier.clip(CouiCapsuleShape).semantics { this.selected = selected == null }
                     .clickable(role = Role.Button) { anchor = null; onChange("") }.padding(horizontal = 7.dp, vertical = 6.dp))
         }

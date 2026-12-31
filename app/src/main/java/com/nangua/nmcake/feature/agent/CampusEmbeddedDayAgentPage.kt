@@ -177,9 +177,13 @@ internal fun CampusEmbeddedDayAgentPage(
     val messages by remember(repository, config.id, date) {
         repository.observeMessages(config.id, date)
     }.collectAsStateWithLifecycle(emptyList())
-    val backgroundRun by remember(config.id, date) {
+    val backgroundRunFlow = remember(config.id, date) {
         DayAgentRunCoordinator.observe(config.id, date)
-    }.collectAsStateWithLifecycle()
+    }
+    DisposableEffect(config.id, date) {
+        onDispose { DayAgentRunCoordinator.releaseObservation(config.id, date) }
+    }
+    val backgroundRun by backgroundRunFlow.collectAsStateWithLifecycle()
     val queuedInputs by remember(config.id, date) {
         DayAgentRunCoordinator.observeInputs(config.id, date)
     }.collectAsStateWithLifecycle()

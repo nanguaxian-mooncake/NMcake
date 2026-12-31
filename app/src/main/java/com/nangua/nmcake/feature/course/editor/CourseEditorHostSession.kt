@@ -127,7 +127,7 @@ internal class CourseEditorHostSession {
             copyDraft != null && onCopy != null -> {
                 if (saving) return
                 saving = true
-                onCopy(edited.map { it.copy(id = 0, scheduleId = copyDraft.scheduleId) }) { success ->
+                onCopy(edited.map { it.copy(id = 0, externalKey = null, scheduleId = copyDraft.scheduleId) }) { success ->
                     if (!success) saving = false
                 }
             }

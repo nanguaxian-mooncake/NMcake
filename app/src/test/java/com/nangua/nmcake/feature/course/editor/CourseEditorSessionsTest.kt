@@ -1,7 +1,9 @@
 package com.nangua.nmcake.feature.course.editor
 
 import com.nangua.nmcake.CourseEntity
+import com.nangua.nmcake.CourseItemType
 import com.nangua.nmcake.WeekParity
+import com.nangua.nmcake.feature.home.overlay.copiedShortcutCourse
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -238,7 +240,36 @@ class CourseEditorSessionsTest {
             incoming = mapOf(10L to freshA, 20L to baseB),
             forceCleanKeys = setOf(10L),
         )
-        assertEquals("A303", merged.getValue(10L).location)
-        assertEquals("B202", merged.getValue(20L).location)
+        assertEquals("A303", merged.drafts.getValue(10L).location)
+        assertEquals("B202", merged.drafts.getValue(20L).location)
+    }
+
+    @Test fun mergeKeepsUnchangedFieldsFromIncomingAndReportsConflicts() {
+        val periods = listOf(1, 2)
+        val base = courseEditorDraft(listOf(request(10L).course), periods, 16)
+        val local = base.copy(location = "A303", note = "mine")
+        val incoming = base.copy(location = "B404", teacher = "新老师", note = "mine")
+        val result = mergeCourseEditorDraft(base, local, incoming)
+        assertEquals("A303", result.draft.location)
+        assertEquals("新老师", result.draft.teacher)
+        assertEquals("mine", result.draft.note)
+        assertEquals(setOf(CourseEditorDraftField.LOCATION), result.conflicts)
+    }
+
+    @Test fun copyDraftAndWriteBackDropTheSyncedExamKey() {
+        val exam = request(10L).course.copy(itemType = CourseItemType.EXAM, externalKey = "campus_exam:pack:acc:2026-03-11:ex")
+        val copy = courseEditorCopyDraft(exam, listOf(1, 2), 16)
+        assertNull(copy.externalKey)
+        val copiedCourses = copy.copy(weekdays = setOf(2), periodStart = 1, periodEnd = 2)
+            .toCourses(emptyList(), listOf(1, 2), allowCustomColorOverride = true)
+        assertTrue(copiedCourses.isNotEmpty())
+        assertNull(copiedCourses.first().externalKey)
+        val switched = courseEditorDraft(listOf(exam), listOf(1, 2), 16).copy(itemType = CourseItemType.COURSE)
+            .toCourses(listOf(exam), listOf(1, 2), allowCustomColorOverride = true)
+        assertNull(switched.first().externalKey)
+        val edited = courseEditorDraft(listOf(exam), listOf(1, 2), 16)
+            .toCourses(listOf(exam), listOf(1, 2), allowCustomColorOverride = true)
+        assertEquals(exam.externalKey, edited.first().externalKey)
+        assertEquals(null, copiedShortcutCourse(exam, 3).externalKey)
     }
 }

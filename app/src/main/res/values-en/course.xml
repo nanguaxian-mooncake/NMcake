@@ -36,6 +36,7 @@
     <string name="course_page_saved_keep_editing">Saved this time slot. Other time slots still have unsaved changes.</string>
     <string name="course_page_index">Page %1$d</string>
     <string name="course_unsaved">Save your changes, discard them or continue editing.</string>
+    <string name="course_edit_merge_conflict">The timetable changed elsewhere. Conflicting fields kept your edits; please review before saving.</string>
     <string name="course_save_current">Save this page</string>
     <string name="course_discard">Discard changes</string>
     <string name="course_keep_editing">Keep editing</string>

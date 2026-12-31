@@ -17,6 +17,11 @@ class CampusPackParserTest {
         assertEquals("site=en; session=new; token=abc==", campusPortalCookies(entry, "${entry}path/", cookies::get))
         assertEquals("site=en; session=old", campusPortalCookies(entry, "https://sso.example.edu/", cookies::get))
         assertEquals(null, campusPortalCookies("https://another.example.edu/", entry, cookies::get))
+        // Chromium orders cookies longest-path first; a trailing root-path value must not win.
+        assertEquals(
+            "session=subpath; site=en",
+            campusPortalCookies(entry, entry) { "session=subpath; session=root; site=en" }
+        )
         assertEquals("西南大学", campusSchoolKey("西南大学融合门户"))
         assertEquals("西南大学", campusSchoolKey("西南大学"))
         assertEquals("临沂大学", campusSchoolKey("临沂大学教务（新版 WebVPN）"))

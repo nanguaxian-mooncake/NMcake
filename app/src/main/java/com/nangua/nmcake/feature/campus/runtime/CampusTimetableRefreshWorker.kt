@@ -68,6 +68,7 @@ internal object CampusTimetableFrequency {
 internal fun computeCampusTimetableDiff(
     existing: List<CourseEntity>,
     remote: List<CampusTimetableCourse>,
+    allowRemovals: Boolean = true,
 ): CampusTimetableDiffSummary {
     data class SegmentSig(val weeks: List<Int>, val room: String, val teacher: String, val note: String)
 
@@ -145,7 +146,8 @@ internal fun computeCampusTimetableDiff(
             changed.add(course)
         }
         unmatchedRemote.forEach { added.add(it.first) }
-        remExisting.forEach { removed.add(it.first) }
+        // An incomplete parse must never be reported as removals.
+        if (allowRemovals) remExisting.forEach { removed.add(it.first) }
     }
     return CampusTimetableDiffSummary(added, removed, changed)
 }
@@ -229,7 +231,11 @@ internal object CampusTimetableRefreshCoordinator {
                 CampusCredentialStore.load(app, pack.id) != creds ||
                 (dashboardPackId != null && AutoRefreshReviewStore.load(app) != null)
             ) return@withLock CampusTimetableRefreshOutcome(false, false, "")
-            val summary = computeCampusTimetableDiff(targetState.courses, result.courses)
+            val summary = computeCampusTimetableDiff(
+                targetState.courses,
+                result.courses,
+                allowRemovals = result.skippedCount == 0,
+            )
             val now = System.currentTimeMillis()
             CampusCacheStore.updateMeta(app) { current ->
                 current.copy(
@@ -251,6 +257,7 @@ internal object CampusTimetableRefreshCoordinator {
                     scheduleId = targetState.config.id,
                     draft = campusTimetableToImportDraft(targetState, result),
                     manuallyOpened = manual,
+                    allowRemovals = result.skippedCount == 0,
                 )
             } else {
                 false to app.getString(R.string.campus_update_term, result.term, result.totalWeeks)

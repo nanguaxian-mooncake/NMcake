@@ -72,12 +72,11 @@ class WebCompatDelegateTest {
         assertTrue(shouldRecoverEduResourceHttpError(500))
     }
 
-    @Test fun nativeRequestedWithAllowListSkipsOkHttpReloadRecovery() {
+    @Test fun resourceHttpConsoleAndNetworkErrorsAlwaysTriggerRecovery() {
         val page = "https://portal.example.edu/home"
         val asset = "https://portal.example.edu/static/app.js"
         assertTrue(
             shouldAttemptEduResourceRecovery(
-                nativeRequestedWithStripped = false,
                 isForMainFrame = false,
                 status = 403,
                 requestUrl = asset,
@@ -87,17 +86,48 @@ class WebCompatDelegateTest {
         )
         assertFalse(
             shouldAttemptEduResourceRecovery(
-                nativeRequestedWithStripped = true,
-                isForMainFrame = false,
+                isForMainFrame = true,
                 status = 403,
                 requestUrl = asset,
                 pageUrl = page,
                 requestHeaders = emptyMap()
             )
         )
+        assertFalse(
+            shouldAttemptEduResourceRecovery(
+                isForMainFrame = false,
+                status = 404,
+                requestUrl = asset,
+                pageUrl = page,
+                requestHeaders = emptyMap()
+            )
+        )
+        assertTrue(
+            shouldAttemptEduNetworkRecovery(
+                isForMainFrame = false,
+                requestUrl = asset,
+                pageUrl = page,
+                requestHeaders = mapOf("Sec-Fetch-Dest" to "script")
+            )
+        )
+        assertFalse(
+            shouldAttemptEduNetworkRecovery(
+                isForMainFrame = false,
+                requestUrl = "https://cdn.example.net/app.js",
+                pageUrl = page,
+                requestHeaders = mapOf("Sec-Fetch-Dest" to "script")
+            )
+        )
+        assertFalse(
+            shouldAttemptEduNetworkRecovery(
+                isForMainFrame = true,
+                requestUrl = asset,
+                pageUrl = page,
+                requestHeaders = mapOf("Sec-Fetch-Dest" to "script")
+            )
+        )
         assertTrue(
             shouldAttemptConsoleResourceRecovery(
-                nativeRequestedWithStripped = false,
                 level = ConsoleMessage.MessageLevel.ERROR,
                 message = "Uncaught ReferenceError: $ is not defined",
                 sourceId = asset,
@@ -106,12 +136,33 @@ class WebCompatDelegateTest {
         )
         assertFalse(
             shouldAttemptConsoleResourceRecovery(
-                nativeRequestedWithStripped = true,
-                level = ConsoleMessage.MessageLevel.ERROR,
+                level = ConsoleMessage.MessageLevel.WARNING,
                 message = "Uncaught ReferenceError: $ is not defined",
                 sourceId = asset,
                 pageUrl = page
             )
+        )
+    }
+
+    @Test fun subresourceRedirectsAreFollowedSafelyOnly() {
+        assertEquals(
+            "https://portal.example.edu/static/v2/app.js",
+            resolveSafeEduRedirect(
+                "https://portal.example.edu/static/app.js",
+                "/static/v2/app.js",
+                hops = 0
+            )
+        )
+        // Never downgrade an HTTPS subresource to plain HTTP.
+        assertNull(resolveSafeEduRedirect("https://portal.example.edu/a.js", "http://portal.example.edu/a.js", 0))
+        assertNull(resolveSafeEduRedirect("https://portal.example.edu/a.js", "javascript:alert(1)", 0))
+        assertNull(resolveSafeEduRedirect("https://portal.example.edu/a.js", "file:///etc/passwd", 0))
+        assertNull(resolveSafeEduRedirect("https://portal.example.edu/a.js", null, 0))
+        assertNull(resolveSafeEduRedirect("https://portal.example.edu/a.js", "/b.js", MaxEduResourceRedirects))
+        assertNotNull(resolveSafeEduRedirect("https://portal.example.edu/a.js", "/b.js", MaxEduResourceRedirects - 1))
+        assertEquals(
+            "https://cdn.example.net/lib.js",
+            resolveSafeEduRedirect("https://portal.example.edu/a.js", "https://cdn.example.net/lib.js", 0)
         )
     }
 

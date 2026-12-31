@@ -62,6 +62,8 @@ data class AgentValidatedAction(
     val periodSettings: AgentPeriodSettingsPatch? = null,
     /** Decoded and validated replacement list for [AgentValidatedActionType.SET_ADJUSTMENTS]. */
     val adjustments: List<ScheduleAdjustment>? = null,
+    /** Adjustment table seen when the plan was previewed; the write is rejected if it changed. */
+    val expectedAdjustmentsBefore: List<ScheduleAdjustment>? = null,
     /** Target schedule for activate/delete; the schedule name is carried in [summary]. */
     val scheduleId: Int? = null,
     /** New schedule name for [AgentValidatedActionType.CREATE_SCHEDULE]. */

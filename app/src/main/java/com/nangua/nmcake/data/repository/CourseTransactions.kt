@@ -43,7 +43,9 @@ internal class CourseTransactions(
         val expectedScheduleId = courses.map { it.scheduleId }.distinct().single()
         database.withTransaction {
             require(activeScheduleId() == expectedScheduleId) { "课表已切换，请重新选择复制位置" }
-            val normalized = normalizeCoursesForSchedule(courses.map { it.copy(id = 0) }, expectedScheduleId)
+            val normalized = normalizeCoursesForSchedule(
+                courses.map { it.copy(id = 0, externalKey = null) }, expectedScheduleId
+            )
             val config = configDao.getConfig(expectedScheduleId) ?: error("课表不存在")
             val periods = configDao.getPeriods(expectedScheduleId)
             val conflicts = com.nangua.nmcake.domain.course.conflictWeeksForAddedCourses(

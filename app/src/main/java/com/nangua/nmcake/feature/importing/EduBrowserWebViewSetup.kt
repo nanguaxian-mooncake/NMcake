@@ -138,8 +138,7 @@ internal fun configureEduWebView(
             webView = this,
             cookies = cookies,
             desktop = host.desktopMode,
-            onMessage = host.onMessage,
-            nativeRequestedWithStripped = nativeRequestedWithStripped
+            onMessage = host.onMessage
         )
         Log.i(
             "EduNav",
@@ -286,6 +285,8 @@ internal fun configureEduWebView(
                 if (request?.isForMainFrame == true) {
                     mainFrameFailed = true
                     host.onMessage("页面加载失败：${error?.description ?: "网络连接异常"}")
+                } else if (request != null) {
+                    compatDelegate.onNetworkError(request)
                 }
             }
 

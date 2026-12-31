@@ -220,7 +220,7 @@ internal object AutoRefreshScheduleCoordinator {
             val applied = try {
                 if (changing) {
                     app.scheduleData.repository.applyReviewedRefresh(pending.scheduleId, pending.before, pending.timingKey,
-                        mergeReviewedRefresh(pending.before, pending.differences, useIncoming),
+                        mergeReviewedRefresh(pending.before, pending.differences, useIncoming, pending.allowRemovals),
                         pending.afterTerm.takeIf { useIncomingTerm && pending.termChanged }, pending.id)
                 } else false
             } catch (stale: ScheduleRefreshStaleException) {
@@ -290,6 +290,7 @@ internal object AutoRefreshScheduleCoordinator {
         scheduleId: Int,
         draft: com.nangua.nmcake.ImportDraft,
         manuallyOpened: Boolean = true,
+        allowRemovals: Boolean = true,
     ): Pair<Boolean, String> = refreshMutex.withLock {
         require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
         val app = context.applicationContext
@@ -302,6 +303,7 @@ internal object AutoRefreshScheduleCoordinator {
             courses = prepared.courses,
             config = prepared.config,
             manuallyOpened = manuallyOpened,
+            allowRemovals = allowRemovals,
         )
         val old = AutoRefreshReviewStore.load(app)?.takeIf { it.isCampusPackReview && it.adapterId == packId && it.scheduleId == scheduleId }
         when (decideRefreshReview(old, pending, manuallyOpened, AutoRefreshReviewStore.wasReviewed(app, pending))) {

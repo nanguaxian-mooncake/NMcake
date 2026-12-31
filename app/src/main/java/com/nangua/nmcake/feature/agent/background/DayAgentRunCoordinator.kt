@@ -43,9 +43,12 @@ internal object DayAgentRunCoordinator {
     private data class Entry(
         val state: MutableStateFlow<DayAgentBackgroundRunState> =
             MutableStateFlow(DayAgentBackgroundRunState()),
+        val stateFlow: StateFlow<DayAgentBackgroundRunState> = state.asStateFlow(),
         var job: Job? = null,
         val mailbox: AgentMailbox<AgentTaskInput> = AgentMailbox(),
         var interaction: AiImportInteraction? = null,
+        var foregroundToken: String? = null,
+        var observers: Int = 0,
         @Volatile
         var conversationVisible: Boolean = false,
         @Volatile
@@ -68,8 +71,18 @@ internal object DayAgentRunCoordinator {
         return entries.putIfAbsent(entryKey, candidate) ?: candidate
     }
 
-    fun observe(scheduleId: Int, date: LocalDate): StateFlow<DayAgentBackgroundRunState> =
-        entry(scheduleId, date).state.asStateFlow()
+    fun observe(scheduleId: Int, date: LocalDate): StateFlow<DayAgentBackgroundRunState> {
+        val entry = entry(scheduleId, date)
+        synchronized(entry) { entry.observers++ }
+        return entry.stateFlow
+    }
+
+    fun releaseObservation(scheduleId: Int, date: LocalDate) {
+        val entryKey = key(scheduleId, date)
+        val entry = entries[entryKey] ?: return
+        synchronized(entry) { if (entry.observers > 0) entry.observers-- }
+        evictIfIdle(entryKey, entry)
+    }
 
     fun observeInputs(scheduleId: Int, date: LocalDate) = entry(scheduleId, date).mailbox.inputs
     fun submitInput(scheduleId: Int, date: LocalDate, input: AgentTaskInput, mode: AgentMailbox.Mode): Boolean {
@@ -117,15 +130,17 @@ internal object DayAgentRunCoordinator {
             entry.mailbox.resume()
             entry.state.value = preparing()
             val foregroundError = runCatching {
-                DayAgentForegroundServiceHost.startThinking(appContext)
+                entry.foregroundToken = DayAgentForegroundServiceHost.startThinking(appContext)
             }.exceptionOrNull()
             if (foregroundError != null) {
+                entry.foregroundToken = null
                 entry.state.value = DayAgentBackgroundRunState(
                     error = foregroundError.message ?: appContext.getString(R.string.assistant_fgs_start_failed)
                 )
                 evictIfIdle(key(scheduleId, facts.date), entry)
                 return false
             }
+            val runToken = checkNotNull(entry.foregroundToken)
             entry.job = app.applicationScope.launch(Dispatchers.IO) {
                 var input = AgentTaskInput(question, imageAttachment, imageAttachments)
                 while (true) {
@@ -152,11 +167,13 @@ internal object DayAgentRunCoordinator {
                         }
                         if (pending == null) {
                             entry.job = null
+                            entry.foregroundToken = null
                             runCatching {
                                 if (failure == null) DayAgentForegroundServiceHost.finishThinking(
-                                    appContext, alertUser = !entry.conversationVisible
+                                    appContext, runToken, alertUser = !entry.conversationVisible
                                 ) else DayAgentForegroundServiceHost.failThinking(
                                     appContext,
+                                    runToken,
                                     failure.message ?: appContext.getString(R.string.assistant_reply_failed),
                                     alertUser = !entry.conversationVisible
                                 )
@@ -217,7 +234,7 @@ internal object DayAgentRunCoordinator {
 
     fun cancel(context: Context, scheduleId: Int, date: LocalDate, recalling: Boolean = false) {
         val entry = entry(scheduleId, date)
-        synchronized(entry) {
+        val token = synchronized(entry) {
             entry.generation++
             entry.mailbox.pause()
             entry.interaction?.markCancelled()
@@ -226,18 +243,24 @@ internal object DayAgentRunCoordinator {
             entry.job?.cancel()
             entry.job = null
             entry.interaction = null
+            val currentToken = entry.foregroundToken
+            entry.foregroundToken = null
             val current = entry.state.value
             entry.state.value = if (!recalling && current.running) DayAgentBackgroundRunState(
                 stopped = true, statuses = current.statuses.settledAgentTrace(stopped = true)
             ) else DayAgentBackgroundRunState()
+            currentToken
         }
-        DayAgentForegroundServiceHost.cancelThinking(context.applicationContext)
+        if (token != null) runCatching {
+            DayAgentForegroundServiceHost.cancelThinking(context.applicationContext, token)
+        }
         evictIfIdle(key(scheduleId, date), entry)
     }
 
     private fun evictIfIdle(entryKey: String, entry: Entry) {
         synchronized(entry) {
-            if (entry.job?.isActive != true && !entry.state.value.running && !entry.conversationVisible && entry.mailbox.inputs.value.isEmpty()) {
+            if (entry.job?.isActive != true && !entry.state.value.running && !entry.conversationVisible &&
+                entry.observers == 0 && entry.mailbox.inputs.value.isEmpty()) {
                 entries.remove(entryKey, entry)
             }
         }

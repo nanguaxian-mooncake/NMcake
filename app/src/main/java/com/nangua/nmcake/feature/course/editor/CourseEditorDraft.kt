@@ -147,6 +147,7 @@ internal data class CourseEditorGroupingKey(
     val independentPeriodSchemeId: Long?,
     val credit: Float?,
     val itemType: CourseItemType,
+    val externalKey: String?,
     val reminderEnabled: Boolean,
     val reminderLeadMinutes: Int?
 )
@@ -168,6 +169,7 @@ private fun CourseEntity.editorGroupingKey() = CourseEditorGroupingKey(
     independentPeriodSchemeId = independentPeriodSchemeId,
     credit = credit,
     itemType = itemType,
+    externalKey = externalKey,
     reminderEnabled = reminderEnabled,
     reminderLeadMinutes = reminderLeadMinutes
 )
@@ -388,7 +390,8 @@ internal fun courseEditorCopyDraft(
     totalWeeks: Int
 ): CourseEditorDraft = courseEditorDraft(listOf(source), periodValues, totalWeeks)
     .copy(weekdays = emptySet(), periodStart = 0, periodEnd = 0,
-        customStartTime = null, customEndTime = null, customPeriodTimes = null, independentPeriodSchemeId = null)
+        customStartTime = null, customEndTime = null, customPeriodTimes = null, independentPeriodSchemeId = null,
+        externalKey = null)
 
 internal fun courseEditorOriginalForWeekday(
     originals: List<CourseEntity>,
@@ -459,7 +462,8 @@ internal fun CourseEditorDraft.toCourses(
             legacyTimingSourceJson = original?.legacyTimingSourceJson,
             sourcePaletteIndex = original?.sourcePaletteIndex,
             itemType = itemType,
-            externalKey = externalKey ?: original?.externalKey,
+            // A copy never inherits the synced-exam key, and switching type drops it.
+            externalKey = externalKey.takeIf { itemType == CourseItemType.EXAM },
             reminderEnabled = if (itemType == CourseItemType.TODO) reminderEnabled else original?.reminderEnabled ?: true,
             reminderLeadMinutes = if (itemType == CourseItemType.TODO) reminderLeadMinutes else original?.reminderLeadMinutes
         )

@@ -160,6 +160,18 @@ internal class AgentSettingPlanExecutor(
         settingActions
             .filter { it.type == AgentValidatedActionType.SET_ADJUSTMENTS }
             .forEach { action ->
+                val currentAdjustments = runCatching {
+                    decodeScheduleAdjustments(before.config.scheduleAdjustmentsJson)
+                }.getOrDefault(emptyList())
+                if (currentAdjustments != action.expectedAdjustmentsBefore.orEmpty().sortedBy { it.date }) {
+                    onResult(
+                        AgentPlanExecutionResult(
+                            false, null, false,
+                            "调休安排在确认期间发生变化，请重新生成计划"
+                        )
+                    )
+                    return@launch
+                }
                 targetConfig = targetConfig.copy(
                     scheduleAdjustmentsJson = encodeScheduleAdjustments(
                         action.adjustments.orEmpty()

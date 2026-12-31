@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -42,6 +43,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -338,6 +340,7 @@ internal fun CampusRawPageScaffold(
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
                             .padding(top = settingsTopPad)
+                            .then(if (!materialEnabled) Modifier.background(colors.background) else Modifier)
                             .onSizeChanged { extraHeaderHeightPx = it.height },
                     ) {
                         if (materialEnabled && extraHeaderHeightPx > 0) {
@@ -388,7 +391,9 @@ internal fun CampusRawPageScaffold(
                             .height(CouiSearchBarDefaults.height + 12.dp + 28.dp + navInset)
                             .then(if (useUnifiedBlur && !usesGlow) Modifier.couiBackdrop(bottomBlurBackdrop) else Modifier)
                             .then(
-                                if (!materialEnabled) Modifier else if (useUnifiedBlur) {
+                                if (!materialEnabled) Modifier.background(
+                                    Brush.verticalGradient(listOf(Color.Transparent, colors.background))
+                                ) else if (useUnifiedBlur) {
                                     Modifier.drawCouiGradientBackdrop(
                                         backdrop = bodyCouiBackdrop,
                                         fadeHeightPx = 0f,
@@ -506,6 +511,11 @@ internal fun CampusRawPageScaffold(
                     TopAppBar(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            .then(
+                                if (!materialEnabled) Modifier.background(
+                                    Brush.verticalGradient(listOf(Color(0xCC111318), Color.Transparent))
+                                ) else Modifier
+                            )
                             .onSizeChanged { measuredTopBarHeightPx = it.height },
                         contentModifier = Modifier.padding(horizontal = sideInset),
                         dark = true,
@@ -614,7 +624,9 @@ internal fun CampusRawPageScaffold(
                             .height(CouiSearchBarDefaults.height + 12.dp + 28.dp + navInset)
                             .then(if (useUnifiedBlur && !usesGlow) Modifier.couiBackdrop(bottomBlurBackdrop) else Modifier)
                             .then(
-                                if (!materialEnabled || isMorphing) Modifier else if (useUnifiedBlur) {
+                                if (!materialEnabled || isMorphing) Modifier.background(
+                                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC111318)))
+                                ) else if (useUnifiedBlur) {
                                     Modifier.drawCouiGradientBackdrop(
                                         backdrop = activeChromeBackdrop,
                                         fadeHeightPx = 0f,

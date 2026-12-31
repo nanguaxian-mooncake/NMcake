@@ -36,6 +36,7 @@
     <string name="course_page_saved_keep_editing">已保存当前时间段，其他时间段仍有未保存修改</string>
     <string name="course_page_index">第 %1$d 页</string>
     <string name="course_unsaved">当前课程有未保存的修改，请选择保存、放弃或继续编辑。</string>
+    <string name="course_edit_merge_conflict">课表已有更新；与你冲突的字段保留了你的输入，请核对后再保存。</string>
     <string name="course_save_current">保存当前页</string>
     <string name="course_discard">放弃修改</string>
     <string name="course_keep_editing">继续编辑</string>

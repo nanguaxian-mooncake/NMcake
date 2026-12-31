@@ -1,7 +1,7 @@
 <resources>
     <string name="update_invalid_identity">The update package name or signature could not be verified. Installation cancelled.</string>
     <string name="update_auto_check_title">Check for updates automatically</string>
-    <string name="update_auto_check_summary">Check for new versions on the first launch each day</string>
+    <string name="update_auto_check_summary">Check for new versions on launch when 30 minutes have passed since the last check</string>
     <string name="update_beta_title">Receive beta updates</string>
     <string name="update_beta_summary_on">Receiving stable and beta releases; stable builds of the same version will also notify you</string>
     <string name="update_beta_summary_off">Receiving stable releases only; enable to try beta builds early</string>
@@ -22,6 +22,7 @@
     <string name="update_dialog_available_title">New version %1$s</string>
     <string name="update_dialog_available_message">%1$s\n\nThe installer will download from Gitee. Confirm installation once finished.</string>
     <string name="update_dialog_later">Later</string>
+    <string name="update_dialog_ignore">Skip this version</string>
     <string name="update_dialog_up_to_date_message">You’re on the latest version (%1$s).</string>
     <string name="update_dialog_downloading_title">Downloading %1$s</string>
     <string name="update_dialog_downloading_message">Downloading from Gitee. Downloads continue in the background, and progress is shown in notifications.</string>

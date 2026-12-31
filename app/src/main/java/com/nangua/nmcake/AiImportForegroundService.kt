@@ -65,6 +65,7 @@ class AiImportForegroundService : Service() {
                 val job = AiImportTaskManager.launchPending(this, taskId)
                 if (job == null) {
                     Log.e(TAG, "No pending AI import workflow for task=$taskId")
+                    activeTaskId = null
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf(startId)
                 } else {

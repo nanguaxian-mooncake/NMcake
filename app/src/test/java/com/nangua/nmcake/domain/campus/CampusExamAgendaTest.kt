@@ -49,6 +49,25 @@ class CampusExamAgendaTest {
         assertEquals(0, CampusExamAgenda(listOf(exam), date.plusDays(1).atStartOfDay()).upcoming.size)
     }
 
+    @Test fun pendingAndInvalidExamTimesStayListedWithoutGuessedClocks() {
+        val entries = CampusExamParser.toEntries("fixture", listOf(
+            CampusRecord("待定考试", fields = mapOf("time" to "待定")),
+            CampusRecord("单时间考试", fields = mapOf("time" to "2026-12-30 14:00")),
+            CampusRecord("非法时间考试", fields = mapOf("time" to "2026-12-30 25:99")),
+        ))
+        assertEquals(3, entries.size)
+        val pending = entries.first { it.title == "待定考试" }
+        assertEquals("", pending.date)
+        assertEquals("", pending.startTime)
+        val single = entries.first { it.title == "单时间考试" }
+        assertEquals("14:00", single.startTime)
+        assertEquals("", single.endTime)
+        val invalid = entries.first { it.title == "非法时间考试" }
+        assertEquals("2026-12-30", invalid.date)
+        assertEquals("", invalid.startTime)
+        assertEquals("", invalid.endTime)
+    }
+
     @Test fun weeklyClassTimeInExamNoteIsDropped() {
         assertEquals(
             "2026-2027学年第一学期“非毕业班”期末考试",
