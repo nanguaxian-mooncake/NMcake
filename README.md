@@ -8,7 +8,7 @@
 
 # NMcake课程表
 
-**基于 SleepDown课程表 二改的 Android 课程表 · 适配广东理工职业学院 · 独立后端与更新源**
+**基于 SleepDown课程表 二改的 Android 课程表 · 独立后端与更新源**
 
 <p>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
@@ -40,7 +40,7 @@
 **NMcake课程表** 是面向日常上课场景的 Android 原生课程表应用，在 [SleepDown课程表](https://github.com/xiaomanjun233/SleepDown-Schedule) 的基础上二改而来，主要变化：
 
 - **全新身份**：应用名 `NMcake课程表`、包名 `com.nangua.nmcake`、K1 头像风图标（极简 / 看板，浅色 / 深色）。
-- **广东理工职业学院适配**：内置 `gdpi.js` 教务适配与 `gdpi` 校园功能包，修复教务页面多段课程合并问题。
+- **院校教务适配**：内置教务适配脚本与校园功能包，支持从教务系统导入课表，并修复教务页面多段课程合并问题。
 - **独立后端**：`https://nmcake.pwapi.cn`（Cloudflare Worker + KV / D1，Vercel 接入层转发），提供远程公告、隐私政策 / 用户协议配置、短口令分享与问题反馈。
 - **独立更新源**：应用内更新检查指向 Gitee Releases `wzhsbwssg/NMcake`。
 - **精简与本地优先**：移除安装统计、打赏、每日免费 / 托管 AI 与 AI 教务脚本自动上传；AI 能力仅保留用户自填 API Key（BYOK）与 ChatGPT 登录。
@@ -61,9 +61,7 @@
     <td align="center" width="33%"><img src="docs/images/readme/nmcake-import-preview.jpg" alt="导入预览" /><br /><sub>导入预览 · 核对后创建新课表</sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/readme/nmcake-adapters.jpg" alt="教务适配列表" /><br /><sub>教务适配 · 内置广东理工职业学院教务</sub></td>
-    <td align="center" width="33%"><img src="docs/images/readme/nmcake-settings.jpg" alt="设置" /><br /><sub>设置页</sub></td>
-    <td align="center" width="33%"><img src="docs/images/readme/nmcake-about.jpg" alt="关于应用" /><br /><sub>关于应用 · 修改版声明与署名</sub></td>
+    <td align="center" colspan="3"><img src="docs/images/readme/nmcake-settings.jpg" alt="设置" width="33%" /><br /><sub>设置页</sub></td>
   </tr>
 </table>
 
@@ -72,16 +70,16 @@
 - **课表视图**：日视图 / 周视图、一键回今天 / 回本周、自定义每周起始日、单双周、自定义上课时刻，支持多课表与多套按日期生效的作息方案（含午休等特殊课程、节假日与调休）。
 - **重叠课程**：同一时段多门课程自动叠堆并显示角标，可展开查看与编辑，不强制拦截冲突。
 - **提醒与桌面组件**：按实际上课时间精准触发课前提醒，支持上课自动静音 / 震动（含媒体音量联动）；提供多尺寸今日课程与今日助手桌面组件。
-- **多方式导入**：支持课表口令 / 短口令、`.ics` 与 JSON 文件导入；「教务系统导入」可从在线适配库选择学校适配（含内置广东理工职业学院），也支持 AI 生成教务脚本并仅保存到本机「我的适配」。
+- **多方式导入**：支持课表口令 / 短口令、`.ics` 与 JSON 文件导入；「教务系统导入」可从在线适配库选择学校适配（含内置适配），也支持 AI 生成教务脚本并仅保存到本机「我的适配」。
 - **AI 能力（BYOK）**：支持自填 API Key 与 ChatGPT 登录；今日助理可查询课表、作息、教学周与调休，修改课程或设置前先给出确认计划；对话与长期记忆保存在本机。
 - **数据安全**：课表、设置、壁纸等核心数据保存在本地 Room 数据库；支持 `.sleepdown` 备份文件与 WebDAV 同步；兼容恢复官方 SleepDown 导出的 `.sleepdown` 备份。
 - **问题反馈**：应用内「设置 → 问题反馈」可提交 Bug / 功能建议、查看处理进度与公开反馈列表。
 
-## 广东理工职业学院适配
+## 教务导入
 
-- **内置教务适配**：`gdpi.js`（`广东理工职业学院教务`），适配正方新版教务（`jwgl.gdpi.edu.cn`）。在「导入课表 → 教务系统导入 → 广东理工职业学院」中按提示通过学校服务大厅登录后导入；脚本会自动读取学年学期、校历与课表，并按学校作息生成节次。
-- **校园功能包**：内置 `gdpi` 校园包（`campus_packs/gdpi.json`），提供学校账号与课表更新入口。
-- **多段课程修复**：针对教务页面覆盖 `Array.prototype.filter` / `String.prototype.trim` 导致的课程合并异常做了兼容处理。
+- **教务系统导入**：在「导入课表 → 教务系统导入」中可从在线适配库选择学校适配，也可使用内置教务适配脚本；按页面提示登录教务系统后导入。
+- **自动解析**：适配脚本会读取学年学期、校历与课表，并按学校作息生成节次；针对部分教务页面覆盖 `Array.prototype.filter` / `String.prototype.trim` 导致的课程合并异常做了兼容处理。
+- **校园功能包**：内置校园功能包，提供学校账号与课表更新入口。
 - 教务导入的登录凭据仅保存在本机；如学校调整教务页面结构，适配可能需要更新。
 
 ## 云端服务
@@ -147,7 +145,7 @@ NMcake/
 │   │   ├── feature/            # 首页、导入、AI、设置、提醒、小组件、反馈等
 │   │   ├── glow/ glass/ backdrop/ ui/ transition/  # 视效与公共 UI
 │   │   └── platform/coloros/   # ColorOS 状态栏回顶
-│   ├── src/main/assets/        # 内置更新日志、校园功能包、gdpi.js 适配
+│   ├── src/main/assets/        # 内置更新日志、校园功能包与教务适配脚本
 │   └── schemas/                # Room 数据库结构
 ├── coloros-wakeup-proxy/       # 可选 ColorOS 独立课程组件
 ├── schedule-domain/            # 纯 JVM 课表时间与日期规则模块
@@ -166,7 +164,7 @@ NMcake/
 3. **关于页与法律文本**：关于页更新为维护者「南瓜馅月饼」、项目仓库、Issues 与修改版声明；重写中英文隐私政策与用户协议，说明由 Vercel 接入并转发至 Cloudflare Workers；删除打赏入口与安装统计开关。
 4. **移除旧云端功能**：移除安装统计上报、打赏与支持者名单、每日免费 / 托管 AI（含配额、托管策略与密钥下发）、AI 教务脚本自动上传（AI 生成的脚本仅保存到本机「我的适配」）。
 5. **独立后端与更新源**：远程配置仅保留 `bootstrap`（`schemaVersion` / `serverTime` / `notices` / `agreements` / `transitions`）；新增短口令、反馈与管理后台；更新检查指向 Gitee `wzhsbwssg/NMcake`，组件资产名 `NMcake-ColorOS-Course-Component.apk`。
-6. **广东理工职业学院适配**：内置 `gdpi.js` 教务适配与 `gdpi` 校园包，`maintainer` 改为「南瓜馅月饼」，修复多段课程合并异常。
+6. **院校教务适配**：内置教务适配脚本与校园功能包，并修复教务页面多段课程合并异常。
 7. **兼容保留**：继续使用 `.sleepdown` 备份格式与 `X-SleepDown-*` 请求头、偏好键名等内部标识，以便恢复官方 SleepDown 备份并复用接口约定；备份恢复白名单允许官方 SleepDown 与 NMcake 导出的备份。
 
 ## 第三方项目与致谢
