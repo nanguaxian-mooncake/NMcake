@@ -1,5 +1,6 @@
 package com.nangua.nmcake.feature.settings.about
 
+internal const val NMcakeWebsiteUrl = "https://www.nmcake.pwapi.cn"
 internal const val NMcakeSourceUrl = "https://github.com/nanguaxian-mooncake/NMcake"
 internal const val NMcakeReleasesUrl = "https://gitee.com/wzhsbwssg/NMcake/releases"
 internal const val NMcakeIssuesUrl = "https://github.com/nanguaxian-mooncake/NMcake/issues"

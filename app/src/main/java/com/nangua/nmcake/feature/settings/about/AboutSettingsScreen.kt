@@ -122,6 +122,12 @@ internal fun AboutSettingsScreen(
         }
         item(key = "about-links") {
             SettingsGroup(backdrop, state.config) {
+                SettingsNavigationRow(
+                    stringResource(R.string.about_website),
+                    subtitle = "www.nmcake.pwapi.cn",
+                    onClick = { open(NMcakeWebsiteUrl) },
+                )
+                SettingsDivider()
                 SettingsNavigationRow(stringResource(R.string.about_privacy), onClick = onPrivacyPolicy)
                 SettingsDivider()
                 SettingsNavigationRow(stringResource(R.string.about_license), onClick = { open(NMcakeLicenseUrl) })
