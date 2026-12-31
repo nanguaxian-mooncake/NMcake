@@ -13,11 +13,12 @@
 <p>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin & Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Version-1.0.0-007AFF?style=flat-square" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/Version-1.0.1-007AFF?style=flat-square" alt="Version 1.0.1" />
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/License-%E7%BD%B2%E5%90%8D%E9%9D%9E%E5%95%86%E4%B8%9A%20%C2%B7%20%E6%BA%90%E7%A0%81%E5%8F%AF%E8%A7%81%201.1-EA580C?style=flat-square" alt="License" /></a>
 </p>
 
 <p>
+  <a href="https://www.nmcake.pwapi.cn">官方网站</a> ·
   <a href="https://github.com/nanguaxian-mooncake/NMcake/releases">GitHub Releases</a> ·
   <a href="https://gitee.com/wzhsbwssg/NMcake/releases">Gitee 发行版</a> ·
   <a href="#软件截图">软件截图</a> ·
@@ -97,9 +98,10 @@
 
 ## 下载与版本
 
-- **当前版本**：`1.0.0`（`versionCode 1`），包名 `com.nangua.nmcake`，最低 Android 8.0（API 26），目标 SDK 36。
-- **GitHub Releases**：<https://github.com/nanguaxian-mooncake/NMcake/releases/tag/v1.0.0>（资产 `NMcake-1.0.0.apk`）
-- **Gitee Releases（应用内更新源）**：<https://gitee.com/wzhsbwssg/NMcake/releases/tag/v1.0.0>（资产 `NMcake-1.0.0.apk`）
+- **官方网站**：<https://www.nmcake.pwapi.cn>
+- **当前版本**：`1.0.1`（`versionCode 2`），包名 `com.nangua.nmcake`，最低 Android 8.0（API 26），目标 SDK 36。
+- **GitHub Releases**：<https://github.com/nanguaxian-mooncake/NMcake/releases/tag/v1.0.1>（资产 `NMcake-1.0.1.apk`）
+- **Gitee Releases（应用内更新源）**：<https://gitee.com/wzhsbwssg/NMcake/releases/tag/v1.0.1>（资产 `NMcake-1.0.1.apk`）
 - **ColorOS 课程组件**：tag `course-component-1.0.0`，资产 `NMcake-ColorOS-Course-Component.apk`（与主应用同一签名）
 
 > 主应用与 ColorOS 组件使用同一张新签名证书（CN=NMcake），与官方 SleepDown 的签名不同，无法覆盖安装官方版本；如需迁移请先导出 `.sleepdown` 备份，再在 NMcake课程表 中恢复。
