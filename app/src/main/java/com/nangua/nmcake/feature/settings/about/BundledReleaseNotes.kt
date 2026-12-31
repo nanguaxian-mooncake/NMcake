@@ -7,7 +7,6 @@ import com.nangua.nmcake.BuildConfig
 import java.io.FileNotFoundException
 
 internal val CurrentReleaseVersion = BuildConfig.VERSION_NAME.removeSuffix("-edu-test")
-internal const val ConsolidatedReleaseVersion = "2.0"
 
 internal data class ReleaseNotesSection(val title: String, val entries: List<String>)
 

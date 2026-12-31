@@ -10,6 +10,7 @@ import com.nangua.nmcake.TodayCoursesWidgetProvider
 import com.nangua.nmcake.WeekParity
 import com.nangua.nmcake.data.repository.scheduleDataOrNull
 import com.nangua.nmcake.domain.campus.CampusExamEntry
+import com.nangua.nmcake.domain.campus.sanitizeExamNote
 import com.nangua.nmcake.feature.reminder.NotificationScheduler
 import com.nangua.nmcake.scheduleWeekStartDate
 import java.time.LocalDate
@@ -79,7 +80,7 @@ internal fun mapCampusExamsToCourses(
             periods = matchedPeriods,
             weeks = listOf(week),
             weekParity = WeekParity.ALL,
-            note = entry.note.trim().ifBlank { null },
+            note = sanitizeExamNote(entry.note).trim().ifBlank { null },
             customStartTime = if (useCustomClock) clampedStart.toString().take(5) else null,
             customEndTime = if (useCustomClock) rawEnd.toString().take(5) else null,
             scheduleId = config.id,

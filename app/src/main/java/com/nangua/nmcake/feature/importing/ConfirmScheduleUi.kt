@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import com.nangua.nmcake.core.ui.interaction.SleepDownLazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberOverscrollEffect
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import kotlinx.coroutines.flow.first
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.sleepdown.backdrop.Backdrop
@@ -505,7 +505,7 @@ private fun AiEduRevisionComposer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            BasicTextField(
+            StableBasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 enabled = enabled,

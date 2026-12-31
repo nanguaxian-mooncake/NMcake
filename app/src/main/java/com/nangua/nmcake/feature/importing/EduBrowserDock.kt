@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.Capsule
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -35,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.itos.coui.icons.CouiIcons
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,11 +54,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import com.nangua.nmcake.core.ui.chrome.homeActionIconPainter
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -71,6 +67,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import com.sleepdown.backdrop.Backdrop
 import com.nangua.nmcake.ui.controls.LiquidInputSurface
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import com.nangua.nmcake.ui.controls.liquidInputForeground
 import com.nangua.nmcake.glass.components.InteractiveHighlight
 import com.nangua.nmcake.R
@@ -158,21 +155,6 @@ internal fun EduBrowserDock(
         InteractiveHighlight(animationScope = dockInteractionScope)
     }
     var addressFocused by remember { mutableStateOf(false) }
-    var addressFieldValue by remember {
-        mutableStateOf(TextFieldValue(address, selection = TextRange(address.length)))
-    }
-    LaunchedEffect(address) {
-        if (addressFieldValue.text != address) {
-            addressFieldValue = TextFieldValue(address, selection = TextRange(address.length))
-        }
-    }
-    LaunchedEffect(addressFocused) {
-        if (addressFocused) {
-            addressFieldValue = addressFieldValue.copy(
-                selection = TextRange(addressFieldValue.text.length)
-            )
-        }
-    }
     var moreMenuVisible by remember { mutableStateOf(false) }
     val navigationBottom = WindowInsets.navigationBars.getBottom(density)
     val imeBottom = WindowInsets.ime.getBottom(density)
@@ -227,8 +209,8 @@ internal fun EduBrowserDock(
     val rightControlsWidth = if (onPrimaryAction != null) 40.dp else BrowserDockRightControlsWidth
     val sideControlsTravelPx = with(density) { 18.dp.toPx() } * controlsCollapseProgress
     val eduSystemDefault = stringResource(R.string.import_dock_edu_system)
-    val compactAddressLabel = remember(addressFieldValue.text, eduSystemDefault) {
-        runCatching { Uri.parse(addressFieldValue.text).host }
+    val compactAddressLabel = remember(address, eduSystemDefault) {
+        runCatching { Uri.parse(address).host }
             .getOrNull()
             ?.removePrefix("www.")
             ?.takeIf(String::isNotBlank)
@@ -458,12 +440,9 @@ internal fun EduBrowserDock(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                } else BasicTextField(
-                    value = addressFieldValue,
-                    onValueChange = { next ->
-                        addressFieldValue = next
-                        if (next.text != address) onAddressChange(next.text)
-                    },
+                } else StableBasicTextField(
+                    value = address,
+                    onValueChange = onAddressChange,
                     modifier = Modifier
                         .weight(1f)
                         .height(40.dp)
@@ -493,6 +472,7 @@ internal fun EduBrowserDock(
                             keyboard?.hide()
                         }
                     ),
+                    moveCursorToEndOnFocus = true,
                     decorationBox = { inner ->
                         Box(
                             modifier = Modifier
@@ -501,14 +481,14 @@ internal fun EduBrowserDock(
                             contentAlignment = Alignment.CenterStart
                         ) {
                             when {
-                                addressFieldValue.text.isBlank() || addressFieldValue.text == "https://" -> Text(
+                                address.isBlank() || address == "https://" -> Text(
                                     stringResource(R.string.import_dock_url_placeholder),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = foreground.copy(alpha = 0.5f),
                                     maxLines = 1
                                 )
                                 !addressFocused -> Text(
-                                    addressFieldValue.text,
+                                    address,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = foreground,
                                     maxLines = 1,

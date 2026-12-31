@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.shape.CouiShape
 import com.nangua.nmcake.ScheduleConfigEntity
 import com.nangua.nmcake.ui.controls.CouiFormTabs
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import com.nangua.nmcake.ui.designsystem.SleepDownSecondaryPageList
 import com.nangua.nmcake.ui.designsystem.SleepDownSecondaryPageStyle
 import com.nangua.nmcake.ui.scaffold.DetailActivityScaffold
@@ -251,7 +251,7 @@ private fun FeedbackField(
 ) {
     val foreground = if (dark) Color.White else Color(0xFF161616)
     val style = MaterialTheme.typography.bodyLarge
-    BasicTextField(
+    StableBasicTextField(
         value = value, onValueChange = onValueChange, enabled = enabled, singleLine = singleLine,
         minLines = if (singleLine) 1 else 4, maxLines = if (singleLine) 1 else 8,
         keyboardOptions = KeyboardOptions(imeAction = imeAction),

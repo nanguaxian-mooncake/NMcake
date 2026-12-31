@@ -7,29 +7,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 
 @Composable
 fun SettingsTextFieldRow(
@@ -158,45 +150,9 @@ private fun SettingsInlineTextField(
             innerTextField()
         }
     }
-    if (!moveCursorToEndOnFocus) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = true,
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            visualTransformation = if (keyboardType == KeyboardType.Password) androidx.compose.ui.text.input.PasswordVisualTransformation()
-                else androidx.compose.ui.text.input.VisualTransformation.None,
-            textStyle = textStyle,
-            modifier = fieldModifier,
-            decorationBox = decoration
-        )
-        return
-    }
-
-    var editableValue by remember {
-        mutableStateOf(TextFieldValue(value, selection = TextRange(value.length)))
-    }
-    var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(value) {
-        if (editableValue.text != value) {
-            editableValue = TextFieldValue(value, selection = TextRange(value.length))
-        }
-    }
-    LaunchedEffect(focused) {
-        if (focused) {
-            editableValue = editableValue.copy(
-                selection = TextRange(editableValue.text.length)
-            )
-        }
-    }
-    BasicTextField(
-        value = editableValue,
-        onValueChange = { next ->
-            editableValue = next
-            if (next.text != value) onValueChange(next.text)
-        },
+    StableBasicTextField(
+        value = value,
+        onValueChange = onValueChange,
         enabled = enabled,
         singleLine = true,
         cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
@@ -204,7 +160,8 @@ private fun SettingsInlineTextField(
         visualTransformation = if (keyboardType == KeyboardType.Password) androidx.compose.ui.text.input.PasswordVisualTransformation()
             else androidx.compose.ui.text.input.VisualTransformation.None,
         textStyle = textStyle,
-        modifier = fieldModifier.onFocusChanged { focused = it.isFocused },
+        modifier = fieldModifier,
+        moveCursorToEndOnFocus = moveCursorToEndOnFocus,
         decorationBox = decoration
     )
 }

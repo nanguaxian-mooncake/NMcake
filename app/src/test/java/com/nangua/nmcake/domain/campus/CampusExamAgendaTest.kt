@@ -48,4 +48,25 @@ class CampusExamAgendaTest {
         assertEquals(1, CampusExamAgenda(listOf(exam), date.atTime(23, 59)).upcoming.size)
         assertEquals(0, CampusExamAgenda(listOf(exam), date.plusDays(1).atStartOfDay()).upcoming.size)
     }
+
+    @Test fun weeklyClassTimeInExamNoteIsDropped() {
+        assertEquals(
+            "2026-2027学年第一学期“非毕业班”期末考试",
+            sanitizeExamNote("2026-2027学年第一学期“非毕业班”期末考试 · 星期一第3-4节{5-6周,12-18周};星期二第7-8节{5-7周(单),8-18周}"),
+        )
+        assertEquals("闭卷", sanitizeExamNote("闭卷"))
+        assertEquals("", sanitizeExamNote("星期一第1-2节{2-6周,8-18周}"))
+        val entries = CampusExamParser.toEntries("gdpi", listOf(
+            CampusRecord(
+                "软件测试基础",
+                fields = mapOf(
+                    "time" to "2026-01-04(08:40-10:10)",
+                    "examName" to "期末考试",
+                    "note" to "星期一第3-4节{5-6周,12-18周}",
+                ),
+            ),
+        ))
+        assertEquals("期末考试", entries.single().note)
+        assertEquals("08:40", entries.single().startTime)
+    }
 }

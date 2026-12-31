@@ -305,7 +305,11 @@ fun SearchBar(
                     trace("COUI Search.expand") { onExpandedChange(true) }
                 } else Modifier)) {
             // 装饰也属于输入本体，完整胶囊的触摸与语义不能穿过 padding 命中下层取消。
-            BasicTextField(query, { if (enabled && state.expanded) onQueryChange(it) }, Modifier.fillMaxSize().focusRequester(requester)
+            val fieldHolder = remember { SearchFieldValueHolder(query) }
+            SideEffect { fieldHolder.syncHostValue(query) }
+            BasicTextField(fieldHolder.field, {
+                if (fieldHolder.onEdit(it) && enabled && state.expanded) onQueryChange(it.text)
+            }, Modifier.fillMaxSize().focusRequester(requester)
                 .onFocusChanged { ownsFocus = it.hasFocus }
                 .then(if (!state.expanded) Modifier.clearAndSetSemantics {} else Modifier),
                 enabled = enabled && state.expanded, readOnly = !enabled || !state.expanded, singleLine = true,

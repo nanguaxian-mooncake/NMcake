@@ -3,7 +3,7 @@
   "id": "gdpi",
   "name": "广东理工职业学院",
   "description": "广东理工职业学院正方新版教务（jwgl.gdpi.edu.cn）。学校已关闭教务本地密码登录：请在服务大厅用学号密码登录，进入「理工教务管理系统 → 进入服务」后，复制教务页面的完整 Cookie 填入；自动同步当前学期课表，并查询成绩、考试安排与学分要求。",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "maintainer": "社区贡献者",
   "category": "school",
   "fields": [
@@ -305,8 +305,8 @@
           "key": "seat"
         },
         {
-          "label": "备注",
-          "expr": "pick(row, ['sksj'])",
+          "label": "考核方式",
+          "expr": "join(filter([trim(str(pick(row, ['ksfs', 'khfs', 'ksxz']))), trim(str(pick(row, ['cdxqmc'])))], fn(v) { len(v) > 0 }), ' ')",
           "key": "note"
         }
       ],

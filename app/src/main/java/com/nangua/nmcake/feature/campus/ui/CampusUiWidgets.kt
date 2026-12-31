@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
@@ -104,6 +103,7 @@ import com.nangua.nmcake.ScheduleConfigEntity
 import com.nangua.nmcake.backdrop.rememberCouiGlassBackdrop
 import com.nangua.nmcake.core.performance.AppMaterialPreferences
 import com.nangua.nmcake.ui.controls.LiquidSearchBar
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import com.nangua.nmcake.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.nangua.nmcake.core.ui.material.LocalVisualEffects
 import com.nangua.nmcake.core.ui.settings.PreferenceBadge
@@ -580,7 +580,7 @@ internal fun CampusCouiTextFieldRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                BasicTextField(
+                StableBasicTextField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = singleLine,
@@ -908,7 +908,7 @@ internal fun CampusFlexibleCapsuleInput(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    BasicTextField(
+                    StableBasicTextField(
                         value = value,
                         onValueChange = onValueChange,
                         singleLine = true,

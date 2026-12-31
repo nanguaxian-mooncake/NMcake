@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -31,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,10 +49,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +64,7 @@ import com.kyant.shapes.RoundedRectangle
 import com.nangua.nmcake.R
 import com.nangua.nmcake.ScheduleConfigEntity
 import com.nangua.nmcake.ui.controls.LiquidInputSurface
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import com.nangua.nmcake.ui.controls.liquidInputForeground
 import com.nangua.nmcake.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.nangua.nmcake.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
@@ -263,20 +260,12 @@ private fun ComposerField(
     onFocusChange: (Boolean) -> Unit,
     onSend: () -> Unit,
 ) {
-    // Preserve IME composition and selection on local edits. Recall, queue edits and send can
-    // replace the host draft independently, in which case the cursor belongs at the new end.
-    var local by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    val editable = if (local.text == value) local else TextFieldValue(value, TextRange(value.length))
-    if (editable != local) SideEffect { local = editable }
     val style = if (LocalNativeMaterialSurfaceActive.current) {
         CouiMessageInputBarDefaults.textStyle().merge(MaterialTheme.typography.bodyLarge)
     } else MaterialTheme.typography.bodyLarge
-    BasicTextField(
-        value = editable,
-        onValueChange = { next ->
-            local = next
-            if (next.text != value) onValueChange(next.text)
-        },
+    StableBasicTextField(
+        value = value,
+        onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp, max = 112.dp)
             .then(composerFocus.fieldModifier())
             .onFocusChanged { onFocusChange(it.isFocused) },

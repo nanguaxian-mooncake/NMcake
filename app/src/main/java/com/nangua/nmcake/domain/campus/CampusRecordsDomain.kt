@@ -312,6 +312,20 @@ internal class CampusExamAgenda(exams: List<CampusExamEntry>, now: LocalDateTime
 
 data class CampusExamTime(val date: String, val start: String, val end: String)
 
+private val weeklyClassTimePattern = Regex("""第\s*\d+(?:\s*[-~—–,，、]\s*\d+)*\s*节\s*[\{｛（(]""")
+
+/**
+ * 部分教务的考试接口把“上课时间”（如“星期一第1-2节{1-16周}”）写进备注，那是平时排课而不是考试安排；
+ * 展示与同步前剔除这类片段，只保留考试相关备注。
+ */
+internal fun sanitizeExamNote(note: String): String {
+    if (note.isBlank()) return ""
+    return note.split(" · ")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !weeklyClassTimePattern.containsMatchIn(it) }
+        .joinToString(" · ")
+}
+
 object CampusExamParser {
     private val dateRegex = Regex("""(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})""")
     private val rangeRegex = Regex("""(\d{1,2}):(\d{2})\s*[-~—–至到]\s*(\d{1,2}):(\d{2})""")
@@ -357,7 +371,7 @@ object CampusExamParser {
             val examName = record.value("examName", listOf("考试", "考试类型", "考试科目", "Exam"))
             val note = listOfNotNull(
                 examName.takeIf { it.isNotBlank() && !record.title.contains(it) },
-                record.value("note", listOf("备注", "Note")).takeIf { it.isNotBlank() },
+                sanitizeExamNote(record.value("note", listOf("备注", "Note"))).takeIf { it.isNotBlank() },
             ).joinToString(" · ")
             val seed = listOf(packId, record.title, parsed.date, parsed.start, parsed.end, location, seat)
                 .joinToString("|")

@@ -70,24 +70,25 @@
 
 根据修改风险执行最小充分验证，不为局部改动无意义地重复全套任务：
 
+- **默认只做测试（Debug）构建，不擅自出 Release**：日常修改的编译、打包与安装一律使用 Debug 包（`compileDebugKotlin` / `assembleDebug` / `app-debug.apk`）。只有用户在本轮明确给出“更新版本 / 发布 Release / 出新版本”之类的指令时，才允许构建 Release 包、修改版本号或发布新版本；在此之前不得运行 `assembleRelease`、不得发布 Release，也不得用 Release 包覆盖安装。
 - 默认按下表完成编译或打包；只有数据、时间规则、解析、状态机等存在实际回归风险时才运行相关测试。样式、文案和可逆的局部交互调整不追加机械测试，也不顺带运行无关套件。
 - 删除已退役实现时清理对应旧测试；仍保护当前数据兼容或业务规则的测试应保留。过时测试引用不能成为每次开发反复扩大验证范围的理由。
 
 | 修改类型 | 验证入口 |
 | --- | --- |
-| Kotlin / Compose | `compileReleaseKotlin` |
-| 资源、Manifest、依赖、打包或用户要求安装 | `assembleRelease`（包含 Kotlin 编译） |
+| Kotlin / Compose | `compileDebugKotlin` |
+| 资源、Manifest、依赖、打包或用户要求安装 | `assembleDebug`（包含 Kotlin 编译） |
 | 时间规则、解析、迁移、状态机 | 对应定向测试或真实场景验证 |
 | 纯文档 | 检查内容与 diff，无需构建 |
 
-默认环境及正式构建（入口使用 D 盘 Gradle 用户缓存 `D:\gradle-home`，TEMP/TMP 使用短路径 `D:/sd-tmp`）：
+默认环境及测试构建（入口使用 D 盘 Gradle 用户缓存 `D:\gradle-home`，TEMP/TMP 使用短路径 `D:/sd-tmp`）：
 
 ```powershell
 $env:JAVA_HOME='D:\Android studio\JDK'
-.\scripts\Invoke-AndroidBuild.ps1 assembleRelease --console=plain --no-parallel --max-workers=2
+.\scripts\Invoke-AndroidBuild.ps1 assembleDebug --console=plain --no-parallel --max-workers=2
 ```
 
-按机器内存减少 worker；避免同时运行多个高内存构建。开发可使用 `-Psleepdown.skipReleaseResourceShrink=true`，正式候选保留资源压缩、R8、lintVital、打包与签名。Release 签名位于仓库外。
+按机器内存减少 worker；避免同时运行多个高内存构建。只有用户明确要求更新版本/发布 Release 时，才改用 `assembleRelease` 并保留资源压缩、R8、lintVital、打包与签名（Release 签名位于仓库外）；开发阶段可使用 `-Psleepdown.skipReleaseResourceShrink=true`。
 
 构建默认启用金标 SharedViewKit 动画与全部能力，并在运行时按设备能力和现有路线门控自动降级。需要对照诊断时可显式传 `-Psleepdown.sharedViewKitTest=false`，普通交付不附加关闭参数。
 
@@ -99,6 +100,6 @@ $env:JAVA_HOME='D:\Android studio\JDK'
 
 查找顺序：用 `scripts/Invoke-Adb.ps1` 枚举首选 `5038` 的设备和 mDNS；无设备时，检查本机 `adb.exe` 进程及监听端口，用 SDK 客户端逐一查询现有服务的 `devices -l`、`server-status`，核对 USB 与已配对无线设备。不要为抢占 USB 停止 OPPO 互联或其他服务，不盲扫局域网或反复试历史无线端口；仅在可用通道均已检查、需要新授权/配对或目标不明确时询问用户。
 
-用户要求安装时先枚举可用通道及设备，确认目标后使用 `adb -P <实际端口> -s <设备地址> install -r app/build/outputs/apk/release/app-release.apk` 覆盖安装签名 Release。默认不自动启动，除非用户要求。交接记录实际客户端、服务端、端口与目标，不把历史通道当作下轮的硬性要求。
+用户要求安装时先枚举可用通道及设备，确认目标后默认使用 `adb -P <实际端口> -s <设备地址> install -r app/build/outputs/apk/debug/app-debug.apk` 覆盖安装测试包；只有用户明确要求更新版本/发布 Release 时才安装 `app/build/outputs/apk/release/app-release.apk`。默认不自动启动，除非用户要求。交接记录实际客户端、服务端、端口与目标，不把历史通道当作下轮的硬性要求。
 
 只报告实际执行的验证；实机记录设备、系统、场景和结果。未执行项说明原因。完成回复简洁交代修改及原因、主要文件与影响、构建/测试和安装结果；面向用户的更新日志使用产品语言。

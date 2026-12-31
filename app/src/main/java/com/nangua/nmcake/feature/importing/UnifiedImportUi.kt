@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material3.Icon
@@ -49,6 +48,7 @@ import com.nangua.nmcake.R
 import com.nangua.nmcake.ScheduleConfigEntity
 import com.nangua.nmcake.core.performance.AppMaterialPreferences
 import com.nangua.nmcake.ui.controls.CouiFormTabs
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import com.nangua.nmcake.ui.scaffold.settingsPageBackground
 import com.nangua.nmcake.core.ui.theme.appUsesDarkTheme
 import com.nangua.nmcake.glass.GlassBackdropDomain
@@ -97,7 +97,7 @@ internal fun InlineRegularImportForm(
                 .background(if (dark) Color(0xFF1C1C1E) else Color.White)
                 .padding(start = 16.dp, top = 15.dp, end = 12.dp, bottom = 8.dp)
         ) {
-            BasicTextField(
+            StableBasicTextField(
                 value = text, onValueChange = onTextChange, enabled = enabled, minLines = 4, maxLines = 6,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = foreground),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

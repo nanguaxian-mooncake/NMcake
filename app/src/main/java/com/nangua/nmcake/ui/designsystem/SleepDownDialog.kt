@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -81,6 +80,7 @@ import com.nangua.nmcake.*
 import com.nangua.nmcake.core.ui.chrome.LiquidChrome
 import com.nangua.nmcake.core.ui.material.controlAccentColor
 import com.nangua.nmcake.glass.ui.*
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 
 enum class LiquidDialogSize {
     Standard,
@@ -776,7 +776,7 @@ fun DialogCapsuleField(
     val textColor = if (enabled) foreground else foreground.copy(alpha = foreground.alpha * 0.48f)
     val verticalPadding = if (minLines == 1) SleepDownDesignTokens.Field.SingleLineVerticalPadding
         else SleepDownDesignTokens.Field.MultiLineVerticalPadding
-    BasicTextField(
+    StableBasicTextField(
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,

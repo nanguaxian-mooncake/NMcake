@@ -3,6 +3,7 @@ package com.nangua.nmcake.feature.agent
 import com.nangua.nmcake.*
 import com.nangua.nmcake.domain.campus.CampusCreditsCalculator
 import com.nangua.nmcake.domain.campus.CampusExamAgenda
+import com.nangua.nmcake.domain.campus.sanitizeExamNote
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -286,7 +287,8 @@ private fun agentCampusExamsResult(facts: DayAgentFacts): String {
                 if (time.isNotBlank()) append(" | 时间=$time")
                 if (e.location.isNotBlank()) append(" | 地点=${e.location.toAgentCompactField()}")
                 if (e.seat.isNotBlank()) append(" | 座位=${e.seat.toAgentCompactField()}")
-                if (e.note.isNotBlank()) append(" | 备注=${e.note.toAgentCompactField()}")
+                val examNote = sanitizeExamNote(e.note)
+                if (examNote.isNotBlank()) append(" | 备注=${examNote.toAgentCompactField()}")
                 appendLine()
             }
         }

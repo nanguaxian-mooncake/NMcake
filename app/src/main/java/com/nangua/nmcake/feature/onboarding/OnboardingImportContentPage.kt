@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material3.Icon
@@ -54,6 +53,7 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.text.rememberCouiTextStyle
 import com.nangua.nmcake.ui.controls.CouiFormTabs
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import com.nangua.nmcake.feature.importing.EduAdapter
 import com.nangua.nmcake.feature.importing.EduAdapterSelectionDialog
 import com.nangua.nmcake.feature.importing.InlineRegularImportHostState
@@ -481,7 +481,7 @@ private fun OnboardingRegularImportInputSection(
                 .fillMaxWidth()
                 .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
         ) {
-            BasicTextField(
+            StableBasicTextField(
                 value = host.text,
                 onValueChange = host.onTextChange,
                 enabled = host.enabled,

@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -74,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nangua.nmcake.ui.controls.StableBasicTextField
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
 import com.nangua.nmcake.glass.components.LiquidButton
@@ -400,7 +400,7 @@ fun SchedulePickerOverlay(
                     dismissAction(onClose)
                 }
                 if (renameEditing) {
-                    BasicTextField(
+                    StableBasicTextField(
                         value = renameSession.draft,
                         onValueChange = renameSession::updateDraft,
                         singleLine = true,

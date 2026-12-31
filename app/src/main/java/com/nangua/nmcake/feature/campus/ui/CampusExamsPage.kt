@@ -41,6 +41,7 @@ import com.nangua.nmcake.data.campus.CampusCacheStore
 import com.nangua.nmcake.data.campus.CampusCredentialStore
 import com.nangua.nmcake.domain.campus.CampusDatedExam
 import com.nangua.nmcake.domain.campus.CampusExamParser
+import com.nangua.nmcake.domain.campus.sanitizeExamNote
 import com.nangua.nmcake.feature.campus.runtime.CampusPackRuntime
 import com.nangua.nmcake.feature.campus.runtime.autoSyncCampusExamsToSchedule
 import com.nangua.nmcake.feature.campus.runtime.syncCampusExamsToSchedule
@@ -219,6 +220,7 @@ private fun ExamListItem(exam: CampusDatedExam) {
     val colors = CouiTheme.colorScheme
     val secondary = colors.onSurfaceVariant
     val time = listOf(entry.startTime, entry.endTime).filter { it.isNotBlank() }.joinToString(" – ")
+    val note = sanitizeExamNote(entry.note)
     Row(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
             .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 16.dp),
@@ -277,8 +279,8 @@ private fun ExamListItem(exam: CampusDatedExam) {
                     }
                 }
             }
-            if (entry.note.isNotBlank()) {
-                CouiText(text = entry.note, kind = CouiTextKind.ItemSummary, color = secondary)
+            if (note.isNotBlank()) {
+                CouiText(text = note, kind = CouiTextKind.ItemSummary, color = secondary)
             }
         }
         if (!exam.finished && days != null) {

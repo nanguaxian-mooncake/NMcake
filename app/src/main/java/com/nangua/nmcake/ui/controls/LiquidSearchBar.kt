@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -133,7 +132,7 @@ internal fun LiquidSearchBar(
             }
             val surface = if (backdrop != null) Modifier.liquidInputForeground(highlight, dark = dark, shape = Capsule())
                 else Modifier.clip(Capsule()).background(fallback)
-            BasicTextField(
+            StableBasicTextField(
                 value = query, onValueChange = onQueryChange, singleLine = true, textStyle = style,
                 modifier = surface.fillMaxSize().semantics { contentDescription = placeholder }.focusRequester(requester).onFocusChanged {
                     focused = it.isFocused
