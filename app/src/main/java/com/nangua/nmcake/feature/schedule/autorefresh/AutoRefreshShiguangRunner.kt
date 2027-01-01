@@ -19,6 +19,8 @@ import com.nangua.nmcake.feature.importing.web.configureEduImportSecurity
 import com.nangua.nmcake.feature.importing.web.desktopWebUserAgent
 import com.nangua.nmcake.feature.importing.web.eduImportCookieManager
 import com.nangua.nmcake.feature.importing.EduBridgeInteractionRequest
+import com.nangua.nmcake.feature.importing.EduScheduleNoticeProbe
+import com.nangua.nmcake.feature.importing.withScheduleNotices
 import com.nangua.nmcake.feature.importing.shiguang.ShiguangBridgeHost
 import com.nangua.nmcake.feature.importing.shiguang.injectShiguangRuntime
 import com.nangua.nmcake.feature.importing.shiguang.installShiguangRuntime
@@ -111,15 +113,26 @@ internal object AutoRefreshShiguangRunner {
                     fail(RefreshFailure("教务适配未能返回有效课表，可打开教务页面检查"))
             }
         }
+        fun finishWith(finalDraft: ImportDraft) {
+            if (finished) return
+            webView?.let { runCatching { AutoRefreshWebSession.flush(it) } }
+            close()
+            if (continuation.isActive) continuation.resume(AutoRefreshFetch(finalDraft, answers.toMap()))
+        }
         bridge = ShiguangBridgeHost(
             onDraft = { draft ->
                 if (!finished) {
                     if (draft.courses.isEmpty()) {
                         fail(RefreshFailure("教务未返回课程，请打开教务页面核对"))
                     } else {
-                        webView?.let { runCatching { AutoRefreshWebSession.flush(it) } }
-                        close()
-                        if (continuation.isActive) continuation.resume(AutoRefreshFetch(draft, answers.toMap()))
+                        val view = webView
+                        if (view != null && !EduScheduleNoticeProbe.isHandledByAdapter(profile.schoolId, profile.adapterId)) {
+                            EduScheduleNoticeProbe.probe(view) { notices ->
+                                finishWith(draft.withScheduleNotices(notices))
+                            }
+                        } else {
+                            finishWith(draft)
+                        }
                     }
                 }
             },

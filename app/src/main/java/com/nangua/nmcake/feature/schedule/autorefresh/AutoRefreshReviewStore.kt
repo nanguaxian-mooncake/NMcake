@@ -185,6 +185,7 @@ internal object AutoRefreshReviewStore {
         initialized = true
         state.value = null
         deferred.value = null
+        AutoRefreshReviewNotifier.cancel(context)
     }
 
     fun wasReviewed(context: Context, pending: PendingScheduleRefresh): Boolean =

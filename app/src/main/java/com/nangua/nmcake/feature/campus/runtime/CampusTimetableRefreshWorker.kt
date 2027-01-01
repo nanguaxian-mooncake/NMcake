@@ -24,6 +24,7 @@ import com.nangua.nmcake.data.repository.scheduleData
 import com.nangua.nmcake.domain.campus.CampusTimetableCourse
 import com.nangua.nmcake.domain.campus.CampusTimetableResult
 import com.nangua.nmcake.feature.campus.pack.CampusPackRepository
+import com.nangua.nmcake.feature.importing.withScheduleNotices
 import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshReviewStore
 import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshScheduleCoordinator
 import kotlinx.coroutines.CancellationException
@@ -250,12 +251,18 @@ internal object CampusTimetableRefreshCoordinator {
                 )
             }
             val baseMessage = if (result.courses.isNotEmpty()) {
+                val notices = runCatching {
+                    CampusScheduleNoticeProbe.fetch(
+                        creds["baseUrl"].orEmpty(),
+                        creds["cookie"].orEmpty(),
+                    )
+                }.getOrDefault(emptyList())
                 AutoRefreshScheduleCoordinator.stageCampusPackReview(
                     context = app,
                     packId = pack.id,
                     schoolName = pack.name.resolve(),
                     scheduleId = targetState.config.id,
-                    draft = campusTimetableToImportDraft(targetState, result),
+                    draft = campusTimetableToImportDraft(targetState, result).withScheduleNotices(notices),
                     manuallyOpened = manual,
                     allowRemovals = result.skippedCount == 0,
                 )

@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal const val OpenScheduleWeekExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_SCHEDULE_WEEK"
 internal const val OpenOnboardingImportExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_ONBOARDING_IMPORT"
+internal const val OpenAutoRefreshReviewExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_AUTO_REFRESH_REVIEW"
 class MainActivity : LocalizedActivity() {
     private val pendingExternalBackup = MutableStateFlow<Uri?>(null)
     private val pendingExternalIcsUri = MutableStateFlow<Uri?>(null)
@@ -409,6 +410,10 @@ class MainActivity : LocalizedActivity() {
         if (scheduleId > 0) pendingScheduleWeek.value = scheduleId
         if (intent?.getBooleanExtra(OpenOnboardingImportExtra, false) == true) {
             pendingOnboardingImport.value = true
+        }
+        if (intent?.getBooleanExtra(OpenAutoRefreshReviewExtra, false) == true) {
+            intent.removeExtra(OpenAutoRefreshReviewExtra)
+            com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshReviewStore.reopenReview()
         }
     }
 

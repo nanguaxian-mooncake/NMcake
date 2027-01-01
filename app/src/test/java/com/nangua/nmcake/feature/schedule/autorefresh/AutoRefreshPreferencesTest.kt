@@ -5,14 +5,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AutoRefreshPreferencesTest {
-    @Test fun oldShortIntervalsMigrateWithoutEnablingDisabledRefresh() {
-        listOf(0L, 15L, 30L, 60L, 360L, 720L, 1440L).forEach {
-            assertEquals(1440L, AutoRefreshFrequency.normalize(it))
+    @Test fun shortIntervalsNormalizeToSupportedOptions() {
+        listOf(0L, 15L, 30L, 60L, 360L).forEach {
+            assertEquals(360L, AutoRefreshFrequency.normalize(it))
             assertEquals(0, AutoRefreshFrequency.selectedIndex(false, it))
             assertEquals(1, AutoRefreshFrequency.selectedIndex(true, it))
         }
+        assertEquals(720L, AutoRefreshFrequency.normalize(720))
+        assertEquals(2, AutoRefreshFrequency.selectedIndex(true, 720))
+        assertEquals(1440L, AutoRefreshFrequency.normalize(1440))
+        assertEquals(3, AutoRefreshFrequency.selectedIndex(true, 1440))
         assertEquals(10080L, AutoRefreshFrequency.normalize(10080))
-        assertEquals(2, AutoRefreshFrequency.selectedIndex(true, 10080))
+        assertEquals(4, AutoRefreshFrequency.selectedIndex(true, 10080))
+        assertEquals(360L, AutoRefreshFrequency.minutesForIndex(1))
+        assertEquals(720L, AutoRefreshFrequency.minutesForIndex(2))
+        assertEquals(1440L, AutoRefreshFrequency.minutesForIndex(3))
+        assertEquals(10080L, AutoRefreshFrequency.minutesForIndex(4))
     }
 
     @Test fun choicesSurviveReorderingAndNeverSilentlySwitchSemester() {

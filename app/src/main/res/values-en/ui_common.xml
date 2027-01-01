@@ -161,6 +161,10 @@ Classes on days off remain as grey cards. Make-up days use the corresponding ori
     <string name="ui_day_overflow">The period count and duration exceed one day. Reduce the count or duration first.</string>
     <string name="auto_refresh_cancel_review">Cancel schedule review</string>
     <string name="auto_refresh_review_title">Review schedule update</string>
+    <string name="auto_refresh_notify_channel">Timetable update alerts</string>
+    <string name="auto_refresh_notify_channel_desc">Alerts when the school timetable has changes to confirm</string>
+    <string name="auto_refresh_notify_title">Timetable update awaiting confirmation</string>
+    <string name="auto_refresh_notify_text">%1$s: %2$d changes to confirm. Tap to review</string>
     <string name="auto_refresh_saving">Saving…</string>
     <string name="auto_refresh_confirm">Confirm</string>
     <string name="auto_refresh_change_summary">%1$d changes · %2$d selected</string>

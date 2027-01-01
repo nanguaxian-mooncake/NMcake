@@ -161,6 +161,10 @@
     <string name="ui_day_overflow">当前节数和时长已超出一天，请先减少节数或时长。</string>
     <string name="auto_refresh_cancel_review">取消核对课表更新</string>
     <string name="auto_refresh_review_title">核对课表更新</string>
+    <string name="auto_refresh_notify_channel">课表更新提醒</string>
+    <string name="auto_refresh_notify_channel_desc">检测到教务课表有变动时提醒你确认</string>
+    <string name="auto_refresh_notify_title">教务课表有更新待确认</string>
+    <string name="auto_refresh_notify_text">%1$s：%2$d 处变更待确认，点按查看</string>
     <string name="auto_refresh_saving">保存中…</string>
     <string name="auto_refresh_confirm">确认</string>
     <string name="auto_refresh_change_summary">%1$d 项变更 · 已选 %2$d 项</string>

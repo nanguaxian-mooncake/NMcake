@@ -102,18 +102,30 @@ internal fun EduImportActivityScreen(
         )
     }
     val currentOnParsed by rememberUpdatedState(onParsed)
+    val probeNotices = remember(adapter) { !EduScheduleNoticeProbe.isHandledByAdapter(adapter) }
+    var disposed by remember(adapter) { mutableStateOf(false) }
     val bridge = remember(adapter) {
         ShiguangBridgeHost(
             onDraft = { draft ->
                 windows.primary?.commitSystemCredentialAutofill()
-                currentOnParsed(draft)
+                val view = windows.primary
+                if (probeNotices && view != null) {
+                    EduScheduleNoticeProbe.probe(view) { notices ->
+                        if (!disposed) currentOnParsed(draft.withScheduleNotices(notices))
+                    }
+                } else {
+                    currentOnParsed(draft)
+                }
             },
             onMessage = { message = it },
             onInteractionRequest = { bridgeInteraction = it }
         )
     }
     DisposableEffect(bridge) {
-        onDispose { bridge.close() }
+        onDispose {
+            disposed = true
+            bridge.close()
+        }
     }
     EduBridgeInteractionDialog(
         request = bridgeInteraction,

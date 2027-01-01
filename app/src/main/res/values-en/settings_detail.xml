@@ -150,6 +150,8 @@ When enabled, saving a school portal import with free AI automatically sends NMc
     <string name="settings_detail_adapter_refresh_result">Connector update result</string>
     <string name="settings_detail_got_it">Got it</string>
     <string name="settings_detail_never">Never</string>
+    <string name="settings_detail_every_6_hours">Every 6 hours</string>
+    <string name="settings_detail_every_12_hours">Every 12 hours</string>
     <string name="settings_detail_daily">Daily</string>
     <string name="settings_detail_weekly">Every 7 days</string>
     <string name="settings_detail_auto_refresh">Auto-refresh</string>

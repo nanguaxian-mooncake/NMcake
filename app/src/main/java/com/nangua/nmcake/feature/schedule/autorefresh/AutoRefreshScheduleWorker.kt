@@ -323,6 +323,7 @@ internal object AutoRefreshScheduleCoordinator {
             }
             RefreshReviewDecision.Replace -> {
                 AutoRefreshReviewStore.save(app, pending)
+                AutoRefreshReviewNotifier.notifyPending(app, pending)
                 if (manuallyOpened) AutoRefreshReviewStore.reopenReview()
                 true to context.getString(R.string.auto_refresh_pending_changes, pending.count)
             }
@@ -354,6 +355,7 @@ internal object AutoRefreshScheduleCoordinator {
             }
             RefreshReviewDecision.Replace -> {
                 AutoRefreshReviewStore.save(context, pending)
+                AutoRefreshReviewNotifier.notifyPending(context, pending)
                 context.getString(R.string.auto_refresh_pending_changes, pending.count)
             }
             RefreshReviewDecision.Clear -> {

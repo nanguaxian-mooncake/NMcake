@@ -137,6 +137,8 @@ internal fun CampusTimetableUpdatePage(
     val configured = pack != null && CampusCredentialStore.isConfigured(pack, creds)
     val frequencyLabels = listOf(
         stringResource(R.string.settings_detail_never),
+        stringResource(R.string.settings_detail_every_6_hours),
+        stringResource(R.string.settings_detail_every_12_hours),
         stringResource(R.string.settings_detail_daily),
         stringResource(R.string.settings_detail_weekly),
     )
@@ -286,8 +288,7 @@ internal fun CampusTimetableUpdatePage(
                             val updated = AutoRefreshScheduleStore.update(context) {
                                 it.copy(
                                     automatic = idx != 0,
-                                    frequencyMinutes = if (idx == 2) AutoRefreshFrequency.WeeklyMinutes
-                                    else AutoRefreshFrequency.DailyMinutes,
+                                    frequencyMinutes = AutoRefreshFrequency.minutesForIndex(idx),
                                 )
                             }
                             AutoRefreshScheduleWorker.updateSchedule(context, updated)

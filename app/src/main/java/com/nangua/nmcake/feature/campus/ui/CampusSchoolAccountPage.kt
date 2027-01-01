@@ -1785,8 +1785,10 @@ private fun CampusAccountDashboard(
             else -> stringResource(R.string.settings_detail_never)
         }
         autoRefresh != null -> when (AutoRefreshFrequency.selectedIndex(autoRefresh.automatic, autoRefresh.frequencyMinutes)) {
-            1 -> stringResource(R.string.settings_detail_daily)
-            2 -> stringResource(R.string.settings_detail_weekly)
+            1 -> stringResource(R.string.settings_detail_every_6_hours)
+            2 -> stringResource(R.string.settings_detail_every_12_hours)
+            3 -> stringResource(R.string.settings_detail_daily)
+            4 -> stringResource(R.string.settings_detail_weekly)
             else -> stringResource(R.string.settings_detail_never)
         }
         else -> ""

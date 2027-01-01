@@ -16,6 +16,7 @@ import com.nangua.nmcake.feature.importing.chatgpt.ChatGptLoginService
 import com.nangua.nmcake.app.ui.*
 import com.nangua.nmcake.feature.schedule.*
 import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshScheduleStore
+import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshReviewNotifier
 import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshScheduleWorker
 import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshWebSession
 
@@ -179,6 +180,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                AutoRefreshReviewNotifier.onProcessStart()
                 // Re-evaluate cached holiday windows immediately so expired festive themes turn off even offline.
                 com.nangua.nmcake.data.festive.FestiveThemeRepository.shared.restoreCachedIfAllowed(this@CourseScheduleApp)
                 // Foreground background-sync triggers stay silent until the privacy policy is accepted.
@@ -197,6 +199,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             }
 
             override fun onStop(owner: LifecycleOwner) {
+                AutoRefreshReviewNotifier.onProcessStop()
                 // Some ColorOS/Oplus launchers remove the visible task when a launcher alias is
                 // changed during an Activity return/theme handoff. Appearance changes record the
                 // desired alias immediately, then publish it only after the process is backgrounded.
