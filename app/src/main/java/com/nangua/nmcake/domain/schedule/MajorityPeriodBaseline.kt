@@ -42,7 +42,7 @@ private fun CourseEntity.votedPeriodClocks(baselineByIndex: Map<Int, PeriodEntit
     }
 }
 
-private fun CourseEntity.normalizedAgainstBaseline(
+internal fun CourseEntity.normalizedAgainstBaseline(
     candidateByIndex: Map<Int, PeriodEntity>,
 ): Pair<Boolean, CourseEntity> {
     if (independentPeriodSchemeId != null || timingReviewReason != null) return false to this

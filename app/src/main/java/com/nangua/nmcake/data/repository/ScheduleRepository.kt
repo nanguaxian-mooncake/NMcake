@@ -196,7 +196,8 @@ class ScheduleRepository(database: AppDatabase) {
         selected: List<RefreshCourse>,
         term: RefreshTerm?,
         reviewId: String,
-    ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId)
+        periods: List<PeriodEntity>? = null,
+    ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId, periods)
 
     suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) =
         settings.saveConfig(config, periods)

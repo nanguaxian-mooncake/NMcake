@@ -56,4 +56,35 @@ class AutoRefreshTimingPreservationTest {
         assertEquals(listOf(3), result.courses.single().periods)
         assertEquals("3,${fetched.periods[2].startTime}-${fetched.periods[2].endTime}", result.courses.single().originalPeriodTimes)
     }
+
+    @Test
+    fun importedSchoolBellsReplaceTheOldGrid() {
+        val current = defaultConfig()
+        val schoolPeriods = listOf(
+            PeriodEntity(1, "08:20", "09:05", 1),
+            PeriodEntity(2, "09:15", "10:00", 1),
+            PeriodEntity(3, "10:20", "11:05", 1)
+        )
+        val fetched = ImportDraft(current, schoolPeriods, listOf(course(1).copy(scheduleId = 1)))
+
+        val result = preserveTimingForAutoRefresh(current, defaultPeriods(), fetched)
+
+        assertEquals(schoolPeriods, result.periods)
+        assertEquals("1,08:20-09:05", result.courses.single().originalPeriodTimes)
+        assertEquals("08:20", result.courses.single().customStartTime)
+    }
+
+    @Test
+    fun selectedComboGridIsNotReplacedByFetchedBells() {
+        val current = defaultConfig().copy(activeTimetableComboId = 7L)
+        val schoolPeriods = listOf(
+            PeriodEntity(1, "08:20", "09:05", 1),
+            PeriodEntity(2, "09:15", "10:00", 1)
+        )
+        val fetched = ImportDraft(current, schoolPeriods, listOf(course(1).copy(scheduleId = 1)))
+
+        val result = preserveTimingForAutoRefresh(current, currentPeriods, fetched)
+
+        assertEquals(currentPeriods, result.periods)
+    }
 }

@@ -16,6 +16,7 @@ import com.nangua.nmcake.R
 import com.nangua.nmcake.TodayCoursesWidgetProvider
 import com.nangua.nmcake.core.legal.OnboardingConsentStore
 import com.nangua.nmcake.domain.schedule.preserveTimingForAutoRefresh
+import com.nangua.nmcake.domain.schedule.toRefreshPeriods
 import com.nangua.nmcake.domain.schedule.ScheduleRefreshStaleException
 import com.nangua.nmcake.domain.schedule.mergeReviewedRefresh
 import com.nangua.nmcake.feature.importing.EduAdapter
@@ -209,19 +210,22 @@ internal object AutoRefreshScheduleCoordinator {
             }
         }
 
-    suspend fun confirmReview(context: Context, id: String, useIncoming: Set<Int>, useIncomingTerm: Boolean): String =
+    suspend fun confirmReview(context: Context, id: String, useIncoming: Set<Int>, useIncomingTerm: Boolean,
+        useIncomingPeriods: Boolean = false): String =
         refreshMutex.withLock {
             val pending = requireNotNull(AutoRefreshReviewStore.load(context)) { context.getString(R.string.auto_refresh_review_updated) }
             require(pending.id == id) { context.getString(R.string.auto_refresh_review_reselect) }
             val profile = AutoRefreshScheduleStore.load(context)
             require(pending.belongsTo(profile)) { context.getString(R.string.auto_refresh_review_binding_changed) }
             val app = context.applicationContext
-            val changing = useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged)
+            val changingPeriods = useIncomingPeriods && pending.periodsChanged
+            val changing = useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged) || changingPeriods
             val applied = try {
                 if (changing) {
                     app.scheduleData.repository.applyReviewedRefresh(pending.scheduleId, pending.before, pending.timingKey,
                         mergeReviewedRefresh(pending.before, pending.differences, useIncoming, pending.allowRemovals),
-                        pending.afterTerm.takeIf { useIncomingTerm && pending.termChanged }, pending.id)
+                        pending.afterTerm.takeIf { useIncomingTerm && pending.termChanged }, pending.id,
+                        pending.afterPeriods.map { it.entity(pending.scheduleId) }.takeIf { changingPeriods })
                 } else false
             } catch (stale: ScheduleRefreshStaleException) {
                 AutoRefreshReviewStore.save(context, pending.rebase(snapshot(app, pending.scheduleId)))
@@ -235,7 +239,8 @@ internal object AutoRefreshScheduleCoordinator {
                     if (!changing) throw error
                     throw IllegalStateException(context.getString(R.string.auto_refresh_review_ack_failed), error)
                 }
-                val count = useIncoming.size + if (useIncomingTerm && pending.termChanged) 1 else 0
+                val count = useIncoming.size + (if (useIncomingTerm && pending.termChanged) 1 else 0) +
+                    (if (changingPeriods) 1 else 0)
                 val result = if (changing && !applied) context.getString(R.string.auto_refresh_review_already_applied)
                     else context.getString(R.string.auto_refresh_review_applied, count)
                 val warnings = mutableListOf<String>()
@@ -304,6 +309,7 @@ internal object AutoRefreshScheduleCoordinator {
             config = prepared.config,
             manuallyOpened = manuallyOpened,
             allowRemovals = allowRemovals,
+            afterPeriods = prepared.periods.toRefreshPeriods(),
         )
         val old = AutoRefreshReviewStore.load(app)?.takeIf { it.isCampusPackReview && it.adapterId == packId && it.scheduleId == scheduleId }
         when (decideRefreshReview(old, pending, manuallyOpened, AutoRefreshReviewStore.wasReviewed(app, pending))) {
@@ -335,7 +341,8 @@ internal object AutoRefreshScheduleCoordinator {
     ): String {
         require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
         val prepared = preserveTimingForAutoRefresh(target.config, target.periods, draft)
-        val pending = PendingScheduleRefresh.create(profile, target, prepared.courses, prepared.config, manuallyOpened = manual)
+        val pending = PendingScheduleRefresh.create(profile, target, prepared.courses, prepared.config,
+            manuallyOpened = manual, afterPeriods = prepared.periods.toRefreshPeriods())
         val old = AutoRefreshReviewStore.load(context)?.takeIf { it.belongsTo(profile) }
         return when (decideRefreshReview(old, pending, manual, AutoRefreshReviewStore.wasReviewed(context, pending))) {
             RefreshReviewDecision.Keep -> {

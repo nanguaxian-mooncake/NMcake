@@ -6,6 +6,15 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 
 class CampusExprException(message: String) : IllegalArgumentException(message)
 
@@ -712,6 +721,7 @@ internal class CampusExprEngine(
                 }
             }
         }
+        "jsonParse" -> jsonParse(toText(args.getOrNull(0)))
         "htmlGrid" -> htmlGrid(toText(args.getOrNull(0)), toText(args.getOrNull(1)))
         "htmlGrids" -> htmlGrids(toText(args.getOrNull(0)))
         "urlEncode" -> {
@@ -794,7 +804,7 @@ internal class CampusExprEngine(
             "trim", "replace", "today", "has", "max", "min", "filter", "stripTags", "regexFirst", "regexAll",
             "academicTerm", "daysBetween", "addDays", "clockTime", "htmlOptionValues",
             "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
-            "captcha", "toMap", "reverse", "base64Encode", "base64Decode", "base64DecodeBytes",
+            "captcha", "toMap", "jsonParse", "reverse", "base64Encode", "base64Decode", "base64DecodeBytes",
             "hexEncode", "hexDecode", "hexDecodeBytes",
             "aesCbcEncrypt", "aesCbcDecrypt", "rsaEncrypt", "randomString",
             "sha1", "sha256", "aesEcbEncrypt", "aesEcbDecrypt",
@@ -1122,6 +1132,37 @@ internal class CampusExprEngine(
             val start = toLongOrNull(parts[0]) ?: return null
             val end = toLongOrNull(parts[1]) ?: return null
             return if (start in 1L..end) listOf(start, end) else null
+        }
+
+        private val JSON = Json
+
+        private fun jsonParse(text: String): Any? {
+            val raw = text.trim()
+            if (raw.isEmpty()) return null
+            val element = try {
+                JSON.parseToJsonElement(raw)
+            } catch (e: Exception) {
+                throw CampusExprException("JSON 解析失败")
+            }
+            return jsonElementToValue(element)
+        }
+
+        private fun jsonElementToValue(element: JsonElement): Any? = when (element) {
+            JsonNull -> null
+            is JsonPrimitive -> when {
+                element.isString -> element.content
+                element.booleanOrNull != null -> element.booleanOrNull
+                element.longOrNull != null -> element.longOrNull
+                element.doubleOrNull != null -> element.doubleOrNull
+                else -> element.content
+            }
+            is JsonArray -> {
+                if (element.size > MAX_LIST_SIZE) throw CampusExprException("数组过大")
+                element.map(::jsonElementToValue)
+            }
+            is JsonObject -> LinkedHashMap<String, Any?>(element.size).also { out ->
+                element.forEach { (k, v) -> out[k] = jsonElementToValue(v) }
+            }
         }
 
         private fun pick(container: Any?, keysValue: Any?): String {

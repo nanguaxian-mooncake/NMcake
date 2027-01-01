@@ -218,4 +218,56 @@ class AutoRefreshReviewRepositoryTest {
         assertEquals("101", result.single { it.name == "数学" }.location)
         assertTrue(result.single { it.name == "英语" }.id != 0L)
     }
+
+    @Test fun acceptingImportedClassTimesReplacesTheScheduleScheme() = runBlocking {
+        val state = repository.scheduleSnapshot(1)
+        val schoolPeriods = listOf(
+            PeriodEntity(1, "08:20", "09:05", 1),
+            PeriodEntity(2, "09:15", "10:00", 1),
+            PeriodEntity(3, "10:20", "11:05", 1)
+        )
+        val pending = PendingScheduleRefresh.create(
+            AutoRefreshScheduleProfile("test", "学校", "a", "入口", 1),
+            state, state.courses.map { it.copy(id = 0) }, state.config,
+            afterPeriods = schoolPeriods.toRefreshPeriods(),
+        )
+        assertTrue(pending.periodsChanged)
+        assertEquals(pending.differences.size + 1, pending.count)
+        val applied = repository.applyReviewedRefresh(
+            1, pending.before, pending.timingKey,
+            mergeReviewedRefresh(pending.before, pending.differences, emptySet()), null, pending.id,
+            pending.afterPeriods.map { it.entity(1) },
+        )
+        assertTrue(applied)
+        assertEquals(schoolPeriods, db.configDao().getPeriods(1).sortedBy { it.periodIndex })
+        assertEquals(state.courses.map { it.originalArrangement() }, db.courseDao().getCourses(1))
+        assertEquals(0, pending.rebase(repository.scheduleSnapshot(1)).count)
+    }
+
+    @Test fun adoptedClassTimesClearRedundantCourseClocks() = runBlocking {
+        val state = repository.scheduleSnapshot(1)
+        val schoolPeriods = listOf(
+            PeriodEntity(1, "08:20", "09:05", 1),
+            PeriodEntity(2, "09:15", "10:00", 1),
+        )
+        val incoming = state.courses.single().originalArrangement().copy(id = 0,
+            customStartTime = "08:20", customEndTime = "09:05",
+            customPeriodTimes = "1,08:20-09:05", originalPeriodTimes = "1,08:20-09:05")
+        val pending = PendingScheduleRefresh.create(
+            AutoRefreshScheduleProfile("test", "学校", "a", "入口", 1),
+            state, listOf(incoming), state.config,
+            afterPeriods = schoolPeriods.toRefreshPeriods(),
+        )
+        val selection = mergeReviewedRefresh(pending.before, pending.differences, setOf(0))
+        assertTrue(repository.applyReviewedRefresh(
+            1, pending.before, pending.timingKey, selection, null, pending.id,
+            pending.afterPeriods.map { it.entity(1) },
+        ))
+        val saved = db.courseDao().getCourses(1).single()
+        assertNull(saved.customStartTime)
+        assertNull(saved.customEndTime)
+        assertNull(saved.customPeriodTimes)
+        assertEquals("1,08:20-09:05", saved.originalPeriodTimes)
+        assertEquals(schoolPeriods, db.configDao().getPeriods(1).sortedBy { it.periodIndex })
+    }
 }

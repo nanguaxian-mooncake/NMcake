@@ -30,6 +30,7 @@
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
         <package android:name="com.suda.yzune.wakeupschedule" />
+        <package android:name="com.newcapec.mobile.ncp" />
         <provider android:authorities="com.suda.yzune.wakeupschedule.provider" />
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="com.xiaomi.xmsf" />

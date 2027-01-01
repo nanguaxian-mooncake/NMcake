@@ -28,6 +28,8 @@ internal data class PendingScheduleRefresh(
     val after: List<RefreshCourse>,
     val beforeTerm: RefreshTerm,
     val afterTerm: RefreshTerm,
+    val beforePeriods: List<RefreshPeriod> = emptyList(),
+    val afterPeriods: List<RefreshPeriod> = emptyList(),
     val timingKey: String,
     val manuallyOpened: Boolean = false,
     /** False when the fetch skipped rows: removals and week shortenings stay disabled. */
@@ -44,9 +46,10 @@ internal data class PendingScheduleRefresh(
         ).map { it.copy(before = it.before?.let { row -> raw.getValue(row.id) }) }
     }
     val termChanged get() = beforeTerm != afterTerm
-    val count get() = differences.size + if (termChanged) 1 else 0
+    val periodsChanged get() = afterPeriods.isNotEmpty() && afterPeriods != beforePeriods
+    val count get() = differences.size + (if (termChanged) 1 else 0) + (if (periodsChanged) 1 else 0)
     val remoteKey get() = refreshDigest(listOf(scheduleId, schoolId, adapterId,
-        after.map { it.contentKey().toString() }.sorted(), afterTerm).toString())
+        after.map { it.contentKey().toString() }.sorted(), afterTerm, afterPeriods).toString())
 
     val isCampusPackReview get() = bindingId?.startsWith(CampusBindingPrefix) == true
 
@@ -59,6 +62,7 @@ internal data class PendingScheduleRefresh(
         val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
         return copy(id = UUID.randomUUID().toString(),
             before = classCourses.map(RefreshCourse::from), beforeTerm = RefreshTerm.from(state.config),
+            beforePeriods = state.periods.toRefreshPeriods(),
             beforeOriginalTimes = comparisonClocks(classCourses, state),
             timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog))
     }
@@ -68,7 +72,8 @@ internal data class PendingScheduleRefresh(
 
         fun create(profile: AutoRefreshScheduleProfile, state: AppState,
             courses: List<CourseEntity>, config: ScheduleConfigEntity,
-            manuallyOpened: Boolean = false): PendingScheduleRefresh {
+            manuallyOpened: Boolean = false,
+            afterPeriods: List<RefreshPeriod> = emptyList()): PendingScheduleRefresh {
             val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
             return PendingScheduleRefresh(
                 scheduleId = profile.scheduleId, schoolId = profile.schoolId, adapterId = profile.adapterId,
@@ -78,6 +83,8 @@ internal data class PendingScheduleRefresh(
                 after = courses.filter { it.itemType == CourseItemType.COURSE }.map(RefreshCourse::from),
                 beforeTerm = RefreshTerm.from(state.config),
                 afterTerm = RefreshTerm.from(config),
+                beforePeriods = state.periods.toRefreshPeriods(),
+                afterPeriods = afterPeriods,
                 timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog),
                 manuallyOpened = manuallyOpened)
         }
@@ -90,6 +97,7 @@ internal data class PendingScheduleRefresh(
             config: ScheduleConfigEntity,
             manuallyOpened: Boolean = true,
             allowRemovals: Boolean = true,
+            afterPeriods: List<RefreshPeriod> = emptyList(),
         ): PendingScheduleRefresh {
             val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
             return PendingScheduleRefresh(
@@ -103,6 +111,8 @@ internal data class PendingScheduleRefresh(
                 after = courses.filter { it.itemType == CourseItemType.COURSE }.map(RefreshCourse::from),
                 beforeTerm = RefreshTerm.from(state.config),
                 afterTerm = RefreshTerm.from(config),
+                beforePeriods = state.periods.toRefreshPeriods(),
+                afterPeriods = afterPeriods,
                 timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog),
                 manuallyOpened = manuallyOpened,
                 allowRemovals = allowRemovals,

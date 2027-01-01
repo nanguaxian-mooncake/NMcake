@@ -57,6 +57,27 @@ internal data class RefreshTerm(val totalWeeks: Int, val startDate: String?) {
     }
 }
 
+/** Persisted class-time scheme so a reviewed refresh can adopt imported bells with the same guard. */
+@Serializable
+internal data class RefreshPeriod(
+    val index: Int,
+    val start: String,
+    val end: String,
+    val alias: String? = null,
+) {
+    fun entity(scheduleId: Int) = PeriodEntity(index, start, end, scheduleId, alias)
+
+    companion object {
+        fun from(period: PeriodEntity) = RefreshPeriod(period.periodIndex, period.startTime, period.endTime, period.alias)
+    }
+}
+
+internal fun List<PeriodEntity>.toRefreshPeriods(): List<RefreshPeriod> =
+    filter { it.periodIndex > 0 }
+        .distinctBy { it.periodIndex }
+        .sortedBy { it.periodIndex }
+        .map(RefreshPeriod::from)
+
 internal data class RefreshDifference(
     val before: RefreshCourse?,
     val after: RefreshCourse?,

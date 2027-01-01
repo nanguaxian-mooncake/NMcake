@@ -5,6 +5,28 @@ import com.nangua.nmcake.model.ScheduleConfigEntity
 import com.nangua.nmcake.model.ImportDraft
 import com.nangua.nmcake.model.WeekParity
 import com.nangua.nmcake.model.ImportedTimetablePlan
+import com.nangua.nmcake.model.defaultPeriods
+
+internal fun normalizedFetchedPeriods(periods: List<PeriodEntity>, scheduleId: Int): List<PeriodEntity> =
+    periods.filter { it.periodIndex > 0 }
+        .distinctBy { it.periodIndex }
+        .sortedBy { it.periodIndex }
+        .map { it.copy(scheduleId = scheduleId) }
+
+/**
+ * Adopt the imported timetable's own bells when they are a real school timetable rather than
+ * the app default or the current scheme echoed back. Date-rule combos stay user-managed.
+ */
+internal fun shouldAdoptFetchedPeriods(
+    currentConfig: ScheduleConfigEntity,
+    currentPeriods: List<PeriodEntity>,
+    fetched: ImportDraft,
+    fetchedPeriods: List<PeriodEntity>,
+): Boolean = fetchedPeriods.isNotEmpty() &&
+    currentConfig.activeTimetableComboId == null &&
+    fetched.timetablePlan.dateTimetables.isEmpty() &&
+    fetchedPeriods != currentPeriods.sortedBy { it.periodIndex } &&
+    fetchedPeriods != defaultPeriods(currentConfig.id)
 
 internal fun preserveTimingForAutoRefresh(
     currentConfig: ScheduleConfigEntity,
@@ -31,9 +53,13 @@ internal fun preserveTimingForAutoRefresh(
                     !(source.customPeriodTimes.isNullOrBlank() && source.customStartTime != null) })
         }
     }
+    val fetchedPeriods = normalizedFetchedPeriods(fetched.periods, currentConfig.id)
+    val adoptPeriods = shouldAdoptFetchedPeriods(currentConfig, currentPeriods, fetched, fetchedPeriods)
+    val updatedConfig = currentConfig.copy(totalWeeks=fetched.config.totalWeeks,
+        currentWeek=currentConfig.currentWeek.coerceIn(1,fetched.config.totalWeeks),
+        termStartDate=fetched.config.termStartDate ?: currentConfig.termStartDate)
     return fetched.copy(courses=courses,
-        config=currentConfig.copy(totalWeeks=fetched.config.totalWeeks,
-            currentWeek=currentConfig.currentWeek.coerceIn(1,fetched.config.totalWeeks),
-            termStartDate=fetched.config.termStartDate ?: currentConfig.termStartDate),
-        periods=currentPeriods,timetablePlan=ImportedTimetablePlan())
+        config=if (adoptPeriods) updatedConfig.withPeriodCounts(fetchedPeriods) else updatedConfig,
+        periods=if (adoptPeriods) fetchedPeriods else currentPeriods,
+        timetablePlan=ImportedTimetablePlan())
 }

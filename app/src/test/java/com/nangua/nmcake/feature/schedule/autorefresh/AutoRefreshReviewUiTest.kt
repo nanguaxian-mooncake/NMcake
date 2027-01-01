@@ -11,6 +11,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.nangua.nmcake.model.*
+import com.nangua.nmcake.domain.schedule.RefreshPeriod
 import com.nangua.nmcake.core.ui.overlay.AppOverlayHost
 import com.nangua.nmcake.core.ui.overlay.AppOverlayHostContent
 import com.nangua.nmcake.ui.settings.SleepDownSettingsTheme
@@ -29,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 class AutoRefreshReviewUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val config = defaultConfig()
-    private var accepted: Pair<Set<Int>, Boolean>? = null
+    private var accepted: Triple<Set<Int>, Boolean, Boolean>? = null
     private lateinit var pending: PendingScheduleRefresh
 
     @Before fun prepare() {
@@ -51,9 +52,9 @@ class AutoRefreshReviewUiTest {
                 SleepDownSettingsTheme(config) {
                     AppOverlayHost(Modifier.fillMaxSize(), overlayHost = {
                         AppOverlayHostContent()
-                        AutoRefreshReviewHost(config, listOf(ScheduleProfileEntity(1, "测试课表")), confirmReview = { _, id, selected, term ->
+                        AutoRefreshReviewHost(config, listOf(ScheduleProfileEntity(1, "测试课表")), confirmReview = { _, id, selected, term, periods ->
                             assertEquals(pending.id, id)
-                            accepted = selected to term
+                            accepted = Triple(selected, term, periods)
                             AutoRefreshReviewStore.clear(compose.activity)
                             "已保存"
                         })
@@ -73,7 +74,7 @@ class AutoRefreshReviewUiTest {
         compose.onNodeWithText("${pending.count} 项变更 · 已选 ${pending.count} 项").assertIsDisplayed()
         compose.onNodeWithText("确认").performClick()
         compose.waitForIdle()
-        assertEquals(pending.differences.indices.toSet() to true, accepted)
+        assertEquals(Triple(pending.differences.indices.toSet(), true, false), accepted)
     }
 
     @Test fun confirmationKeepsOnlyTheSelectedChange() {
@@ -84,7 +85,7 @@ class AutoRefreshReviewUiTest {
             .assertIsOn()
         compose.onNodeWithText("确认").performClick()
         compose.waitForIdle()
-        assertEquals(emptySet<Int>() to true, accepted)
+        assertEquals(Triple(emptySet<Int>(), true, false), accepted)
     }
 
     @Test fun floatingActionSelectsAndClearsCoursesAndTermTogether() {
@@ -98,7 +99,7 @@ class AutoRefreshReviewUiTest {
         compose.onNodeWithText("全选").assertIsDisplayed()
         compose.onNodeWithText("确认").performClick()
         compose.waitForIdle()
-        assertEquals(emptySet<Int>() to false, accepted)
+        assertEquals(Triple(emptySet<Int>(), false, false), accepted)
     }
 
     @Test fun mergedLastWeekShowsOneSelectableAdjustmentAndKeepsTheFullClockText() {
@@ -116,7 +117,33 @@ class AutoRefreshReviewUiTest {
         compose.onAllNodes(isToggleable()).assertCountEquals(1).onFirst().assertIsOn()
         compose.onNodeWithText("确认").performClick()
         compose.waitForIdle()
-        assertEquals(setOf(0) to false, accepted)
+        assertEquals(Triple(setOf(0), false, false), accepted)
+    }
+
+    @Test fun importedClassTimesAppearAsASelectableRowAndApplyByDefault() {
+        compose.runOnIdle {
+            pending = pending.copy(
+                id = "periods",
+                beforePeriods = listOf(RefreshPeriod(1, "08:00", "08:45"), RefreshPeriod(2, "08:55", "09:40")),
+                afterPeriods = listOf(RefreshPeriod(1, "08:20", "09:05"), RefreshPeriod(2, "09:15", "10:00")),
+                beforeOriginalTimes = emptyMap(),
+                after = pending.before,
+                afterTerm = pending.beforeTerm,
+            )
+            AutoRefreshReviewStore.save(compose.activity, pending)
+        }
+        compose.onNodeWithText("1 项变更 · 已选 1 项").assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("作息时间"))
+        compose.onNodeWithText("作息时间").assertExists()
+        compose.onNodeWithText("第1节 08:00–08:45").assertExists()
+        compose.onNodeWithText("第1节 08:20–09:05").assertExists()
+        compose.onAllNodes(isToggleable()).onFirst().performClick()
+        compose.onNodeWithText("1 项变更 · 已选 0 项").assertIsDisplayed()
+        compose.onAllNodes(isToggleable()).onFirst().performClick()
+        compose.onNodeWithText("1 项变更 · 已选 1 项").assertIsDisplayed()
+        compose.onNodeWithText("确认").performClick()
+        compose.waitForIdle()
+        assertEquals(Triple(emptySet<Int>(), false, true), accepted)
     }
 
     @Test fun cancellationKeepsThePendingReviewWithoutSaving() {

@@ -56,6 +56,7 @@ import com.nangua.nmcake.core.locale.weekdayName
 import com.nangua.nmcake.core.locale.weeksLabel
 import com.nangua.nmcake.domain.schedule.CoursePeriodTime
 import com.nangua.nmcake.domain.schedule.RefreshCourse
+import com.nangua.nmcake.domain.schedule.RefreshPeriod
 import com.nangua.nmcake.domain.schedule.RefreshTerm
 import com.nangua.nmcake.domain.schedule.parseCoursePeriodTimes
 import com.nangua.nmcake.glass.GlassBackdropDomain
@@ -78,7 +79,7 @@ internal fun AutoRefreshReviewHost(
     schedules: List<ScheduleProfileEntity>,
     enabled: Boolean = true,
     openRequest: Int = 0,
-    confirmReview: suspend (Context, String, Set<Int>, Boolean) -> String = AutoRefreshScheduleCoordinator::confirmReview,
+    confirmReview: suspend (Context, String, Set<Int>, Boolean, Boolean) -> String = AutoRefreshScheduleCoordinator::confirmReview,
 ) {
     val context = LocalContext.current
     val pending by AutoRefreshReviewStore.observe(context).collectAsState()
@@ -108,6 +109,7 @@ internal fun AutoRefreshReviewHost(
             save = { it.toList() }, restore = { it.toSet() },
         )) { mutableStateOf(differences.indices.toSet()) }
         var useTerm by rememberSaveable { mutableStateOf(review.termChanged) }
+        var usePeriods by rememberSaveable { mutableStateOf(review.periodsChanged) }
         var saving by remember { mutableStateOf(false) }
         val interactive = visible && !saving
         val dark = appUsesDarkTheme(config)
@@ -117,8 +119,8 @@ internal fun AutoRefreshReviewHost(
         val material = if (Build.VERSION.SDK_INT >= 33 && windowBackdrop != null &&
             LocalCouiMaterialEnabled.current && !LocalCouiLiquidMaterial.current
         ) CouiSheetDefaults.material(dark) else null
-        val totalCount = differences.size + if (review.termChanged) 1 else 0
-        val selectedCount = selected.size + if (useTerm) 1 else 0
+        val totalCount = differences.size + (if (review.termChanged) 1 else 0) + (if (review.periodsChanged) 1 else 0)
+        val selectedCount = selected.size + (if (useTerm) 1 else 0) + (if (usePeriods) 1 else 0)
         val allSelected = totalCount > 0 && selectedCount == totalCount
         val hiddenTermSummary = remember(review, differences, selected, useTerm) {
             if (!review.termChanged || !useTerm || review.afterTerm.totalWeeks >= review.beforeTerm.totalWeeks) {
@@ -146,6 +148,7 @@ internal fun AutoRefreshReviewHost(
             if (interactive) {
                 selected = differences.indices.toSet()
                 useTerm = review.termChanged
+                usePeriods = review.periodsChanged
                 error = null
                 AutoRefreshReviewStore.deferReview(review.id)
             }
@@ -227,6 +230,12 @@ internal fun AutoRefreshReviewHost(
                             }
                         }
                     }
+                    if (review.periodsChanged) {
+                        item("periods") {
+                            ReviewCard(stringResource(R.string.auto_refresh_periods_info), ReviewChange.Updated, foreground,
+                                periodFields(review.beforePeriods, review.afterPeriods, context.resources), usePeriods, interactive) { usePeriods = it }
+                        }
+                    }
                     itemsIndexed(differences, key = { index, _ -> index }) { index, change ->
                         val before = change.displayedBefore
                         val after = change.after
@@ -267,7 +276,7 @@ internal fun AutoRefreshReviewHost(
                                 error = null
                                 scope.launch {
                                     try {
-                                        confirmReview(context, review.id, selected, useTerm)
+                                        confirmReview(context, review.id, selected, useTerm, usePeriods)
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
@@ -290,6 +299,7 @@ internal fun AutoRefreshReviewHost(
                 ) {
                     selected = if (allSelected) emptySet() else differences.indices.toSet()
                     useTerm = !allSelected && review.termChanged
+                    usePeriods = !allSelected && review.periodsChanged
                 }
             }
         }
@@ -299,12 +309,13 @@ internal fun AutoRefreshReviewHost(
 private enum class ReviewField(val labelRes: Int) {
     Name(R.string.auto_refresh_name), Arrangement(R.string.auto_refresh_arrangement), Weeks(R.string.auto_refresh_weeks), Time(R.string.auto_refresh_time),
     Location(R.string.auto_refresh_location), Teacher(R.string.auto_refresh_teacher), Credit(R.string.auto_refresh_credit), Note(R.string.auto_refresh_note),
-    TermStart(R.string.auto_refresh_term_start), TermWeeks(R.string.auto_refresh_term_weeks), Record(R.string.auto_refresh_record);
+    TermStart(R.string.auto_refresh_term_start), TermWeeks(R.string.auto_refresh_term_weeks), Record(R.string.auto_refresh_record),
+    Periods(R.string.auto_refresh_periods_info);
 
     val icon: ImageVector
         @Composable get() = when (this) {
             Arrangement -> Icons.Outlined.Schedule
-            Time -> CouiIcons.Time
+            Time, Periods -> CouiIcons.Time
             Weeks, TermStart, TermWeeks -> CouiIcons.Calendar
             Location -> CouiIcons.Filled.Location
             Teacher -> CouiIcons.Filled.UserCircle
@@ -413,6 +424,33 @@ private fun termFields(before: RefreshTerm, after: RefreshTerm, resources: Resou
     changedField(ReviewField.TermStart, before.startDate, after.startDate, resources),
     changedField(ReviewField.TermWeeks, resources.getString(R.string.auto_refresh_week_count, before.totalWeeks), resources.getString(R.string.auto_refresh_week_count, after.totalWeeks), resources),
 )
+
+private fun periodFields(before: List<RefreshPeriod>, after: List<RefreshPeriod>, resources: Resources): List<RefreshField> {
+    val beforeByIndex = before.associateBy { it.index }
+    val afterByIndex = after.associateBy { it.index }
+    val fields = (beforeByIndex.keys + afterByIndex.keys).sorted().mapNotNull { index ->
+        val old = beforeByIndex[index]
+        val new = afterByIndex[index]
+        if (old == new) return@mapNotNull null
+        RefreshField(
+            ReviewField.Periods,
+            old?.let { periodLabel(it, resources) } ?: resources.getString(R.string.auto_refresh_unset),
+            new?.let { periodLabel(it, resources) } ?: resources.getString(R.string.auto_refresh_unset),
+        )
+    }
+    return fields.ifEmpty {
+        listOf(RefreshField(ReviewField.Periods, null, resources.getString(R.string.auto_refresh_record_updated)))
+    }
+}
+
+private fun periodLabel(period: RefreshPeriod, resources: Resources): String {
+    val alias = period.alias?.trim()?.takeIf(String::isNotEmpty)
+    return if (alias == null) {
+        resources.getString(R.string.auto_refresh_period_clock, period.index, period.start, period.end)
+    } else {
+        resources.getString(R.string.auto_refresh_period_clock_alias, period.index, period.start, period.end, alias)
+    }
+}
 
 private fun courseFields(before: RefreshCourse?, after: RefreshCourse?, resources: Resources): List<RefreshField> {
     val original = before?.details(resources).orEmpty()

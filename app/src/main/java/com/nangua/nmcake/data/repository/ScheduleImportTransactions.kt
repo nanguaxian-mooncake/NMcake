@@ -9,14 +9,17 @@ import com.nangua.nmcake.domain.schedule.RefreshTerm
 import com.nangua.nmcake.domain.schedule.ScheduleRefreshStaleException
 import com.nangua.nmcake.domain.schedule.inferPeriodCounts
 import com.nangua.nmcake.domain.schedule.normalizeImportMajorityBaseline
+import com.nangua.nmcake.domain.schedule.normalizedAgainstBaseline
 import com.nangua.nmcake.domain.schedule.projectCourseArrangements
 import com.nangua.nmcake.domain.schedule.refreshTimingKey
 import com.nangua.nmcake.domain.schedule.validateRefreshedCourse
+import com.nangua.nmcake.domain.schedule.validateResolvedPeriodTimes
 import com.nangua.nmcake.domain.schedule.withCompatiblePeriodGrid
 import com.nangua.nmcake.domain.schedule.withCustomCourseTimetables
 import com.nangua.nmcake.model.CourseEntity
 import com.nangua.nmcake.model.ImportDraft
 import com.nangua.nmcake.model.ImportedTimetable
+import com.nangua.nmcake.model.PeriodEntity
 import com.nangua.nmcake.model.PeriodSchemeEntity
 import com.nangua.nmcake.model.PeriodSchemeTimeEntity
 import com.nangua.nmcake.model.ScheduleProfileEntity
@@ -105,35 +108,51 @@ internal class ScheduleImportTransactions(
         timingKey: String,
         selected: List<RefreshCourse>,
         term: RefreshTerm?,
-        reviewId: String
+        reviewId: String,
+        periods: List<PeriodEntity>? = null,
     ): Boolean = database.withTransaction {
         val receipts = database.commitReceiptDao()
         if (receipts.lastCommit(LocalCommitReceipt.REFRESH_REVIEW) == reviewId) return@withTransaction false
         require(profileDao.getProfiles().any { it.id == scheduleId }) { "自动刷新绑定的课表已不存在" }
         val config = requireNotNull(configDao.getConfig(scheduleId)) { "课表配置已不存在" }
-        val periods = configDao.getPeriods(scheduleId)
+        val currentPeriods = configDao.getPeriods(scheduleId)
         val current = courseDao.getCourses(scheduleId).filter { it.itemType == CourseItemType.COURSE }
         val catalog = queries.readTimetableCatalog()
         if (current.map(RefreshCourse::from).sortedBy { it.id } !=
             before.sortedBy { it.id } ||
-            refreshTimingKey(config, periods, catalog) != timingKey) {
+            refreshTimingKey(config, currentPeriods, catalog) != timingKey) {
             throw ScheduleRefreshStaleException()
         }
+        val incomingPeriods = periods?.let { normalizePeriodsForSchedule(it, scheduleId) }?.takeIf { it.isNotEmpty() }
+        if (incomingPeriods != null) {
+            validateResolvedPeriodTimes(incomingPeriods.map {
+                PeriodSchemeTimeEntity(0, it.periodIndex, it.startTime, it.endTime, it.alias)
+            })?.let { throw IllegalArgumentException(it) }
+        }
+        val effectivePeriods = incomingPeriods ?: currentPeriods
         val previous = current.associateBy { it.id }
         val retainedIds = mutableSetOf<Long>()
         for (row in selected) {
             if (row.id == 0L) continue
             require(row.id in previous && retainedIds.add(row.id)) { "课表差异选择已失效" }
         }
-        val updatedConfig = if (term == null) config else config.copy(totalWeeks = term.totalWeeks,
-            currentWeek = config.currentWeek.coerceIn(1, term.totalWeeks), termStartDate = term.startDate)
-        val changed = selected.map { it.entity(scheduleId) }.filter { it.id == 0L || it != previous[it.id] }
+        val updatedConfig = (if (term == null) config else config.copy(totalWeeks = term.totalWeeks,
+            currentWeek = config.currentWeek.coerceIn(1, term.totalWeeks), termStartDate = term.startDate))
+            .let { if (incomingPeriods == null) it else configWithCountsFromPeriods(it, incomingPeriods) }
+        val adoptedBaseline = incomingPeriods?.associateBy { it.periodIndex }
+        val selectedEntities = selected.map { row ->
+            val entity = row.entity(scheduleId)
+            if (adoptedBaseline == null) entity else entity.normalizedAgainstBaseline(adoptedBaseline).second
+        }
+        val changed = selectedEntities.filter { it.id == 0L || it != previous[it.id] }
         if (changed.isNotEmpty()) {
-            changed.forEach { validateRefreshedCourse(it, updatedConfig, periods, catalog) }
+            changed.forEach { validateRefreshedCourse(it, updatedConfig, effectivePeriods, catalog) }
         }
         current.filterNot { it.id in retainedIds }.forEach { courseDao.deleteCourse(it.id) }
         courseDao.insertCourses(changed)
-        if (updatedConfig != config) configDao.upsertConfig(updatedConfig)
+        if (incomingPeriods != null) {
+            schemeEdits.replaceSchemesWithPeriods(scheduleId, updatedConfig, incomingPeriods, "导入作息", reuseIdentical = true)
+        } else if (updatedConfig != config) configDao.upsertConfig(updatedConfig)
         receipts.record(LocalCommitReceipt(LocalCommitReceipt.REFRESH_REVIEW, reviewId))
         true
     }

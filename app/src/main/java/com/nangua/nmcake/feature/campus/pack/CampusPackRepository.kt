@@ -6,6 +6,7 @@ import com.nangua.nmcake.data.campus.CampusCacheStore
 import com.nangua.nmcake.data.campus.CampusCredentialStore
 import com.nangua.nmcake.domain.campus.CampusCapabilitySummary
 import com.nangua.nmcake.domain.campus.CampusExtension
+import com.nangua.nmcake.domain.campus.CampusExtensionSummary
 import com.nangua.nmcake.domain.campus.CampusPack
 import com.nangua.nmcake.domain.campus.CampusPackCatalogue
 import com.nangua.nmcake.domain.campus.CampusPackParser
@@ -44,6 +45,7 @@ class CampusPackRepository(
         const val GITEE_BASE = "https://gitee.com/com_haooz_account/edu-ai-dock/raw/main/campus-packs"
         private const val CatalogueFileName = "index.json"
         private const val BundledPackDir = "campus_packs"
+        private const val BundledExtensionDir = "campus_packs/extensions"
         private const val SharedSourcePrefs = "shiguang_warehouse_metadata"
         private const val SharedSourceKey = "repo_url"
         private const val CampusSourceKey = "campus_repo_source"
@@ -158,6 +160,9 @@ class CampusPackRepository(
     @Volatile
     private var bundledPackCache: Map<String, CampusPack>? = null
 
+    @Volatile
+    private var bundledExtensionCache: Map<String, String>? = null
+
     private fun bundledPacks(context: Context): Map<String, CampusPack> {
         if (!bundledEnabled) return emptyMap()
         bundledPackCache?.let { return it }
@@ -180,10 +185,50 @@ class CampusPackRepository(
         return loaded
     }
 
-    private fun bundledSummaries(context: Context): List<CampusPackSummary> =
-        bundledPacks(context).values.map { it.toSummary() }.sortedBy { it.id }
+    private fun bundledExtensionText(context: Context, id: String): String? {
+        if (!bundledEnabled) return null
+        val cache = bundledExtensionCache ?: run {
+            val app = context.applicationContext
+            val loaded = runCatching {
+                app.assets.list(BundledExtensionDir).orEmpty()
+                    .filter { it.endsWith(".json") }
+                    .mapNotNull { name ->
+                        val extId = name.removeSuffix(".json")
+                        if (!CampusPackParser.isValidId(extId)) return@mapNotNull null
+                        runCatching {
+                            app.assets.open("$BundledExtensionDir/$name").bufferedReader().use { it.readText() }
+                        }.getOrNull()?.let { extId to it }
+                    }
+                    .toMap()
+            }.getOrDefault(emptyMap())
+            bundledExtensionCache = loaded
+            loaded
+        }
+        return cache[id]
+    }
 
-    private fun CampusPack.toSummary() = CampusPackSummary(
+    // Bundled extensions follow the same precedence as bundled standard packs.
+    private fun bundledExtension(context: Context, pack: CampusPack): CampusExtension? {
+        val text = bundledExtensionText(context, pack.id) ?: return null
+        val owner = bundledPacks(context)[pack.id] ?: pack
+        return runCatching { CampusPackParser.parseExtension(text, owner) }.getOrNull()
+    }
+
+    private fun bundledExtensionSummary(context: Context, pack: CampusPack): CampusExtensionSummary? {
+        val extension = bundledExtension(context, pack) ?: return null
+        return CampusExtensionSummary(
+            version = extension.version,
+            path = CampusPackParser.extensionPath(pack.id),
+            capabilities = extension.services.map { it.id },
+        )
+    }
+
+    private fun bundledSummaries(context: Context): List<CampusPackSummary> =
+        bundledPacks(context).values
+            .map { it.toSummary(bundledExtensionSummary(context, it)) }
+            .sortedBy { it.id }
+
+    private fun CampusPack.toSummary(extension: CampusExtensionSummary? = null) = CampusPackSummary(
         id = id,
         name = name,
         description = description,
@@ -192,6 +237,7 @@ class CampusPackRepository(
         capabilities = capabilities.map { CampusCapabilitySummary(it.id, it.title) },
         path = CampusPackParser.expectedPath(id),
         category = category,
+        extension = extension,
     )
 
     private fun mergeBundled(context: Context, catalogue: CampusPackCatalogue): CampusPackCatalogue {
@@ -213,6 +259,11 @@ class CampusPackRepository(
         val text = context.assets.open("$BundledPackDir/${pack.id}.json")
             .bufferedReader().use { it.readText() }
         atomicWrite(packFile(context, pack.id), text.toByteArray(Charsets.UTF_8))
+        bundledExtensionText(context, pack.id)?.let { extension ->
+            if (bundledExtension(context, pack) != null) {
+                atomicWrite(extensionFile(context, pack.id), extension.toByteArray(Charsets.UTF_8))
+            }
+        }
         if (debugPack?.id == pack.id) debugPack = null
         CampusCacheStore.updateMeta(context) { meta ->
             meta.copy(installedIds = meta.installedIds + pack.id)
@@ -359,6 +410,12 @@ class CampusPackRepository(
 
     internal fun installedExtension(context: Context, pack: CampusPack): CampusExtension? {
         if (isDebugPack(pack.id)) return null
+        val bundled = bundledExtension(context, pack)
+        if (bundled != null) {
+            val summary = cachedCatalogue(context)?.packs?.firstOrNull { it.id == pack.id }?.extension ?: return null
+            val active = bundled.services.filter { it.id in summary.capabilities }
+            return bundled.copy(services = active).takeIf { active.isNotEmpty() }
+        }
         val catalogue = cachedCatalogue(context)
         if (catalogue != null) {
             val summary = catalogue.packs.firstOrNull { it.id == pack.id }?.extension ?: return null
@@ -386,6 +443,13 @@ class CampusPackRepository(
         if (isDebugPack(pack.id) || pack.id != summary.id || pack.version != summary.version ||
             extension.path != CampusPackParser.extensionPath(pack.id)
         ) return
+        val bundledText = bundledExtensionText(context, pack.id)
+        if (bundledText != null) {
+            if (runCatching { CampusPackParser.parseExtension(bundledText, pack, extension) }.isSuccess) {
+                atomicWrite(extensionFile(context, pack.id), bundledText.toByteArray(Charsets.UTF_8))
+                return
+            }
+        }
         val cached = readExtension(context, pack)
         if (cached != null && !isNewerVersion(extension.version, cached.version)) return
         for (base in orderedRemotes(context)) {

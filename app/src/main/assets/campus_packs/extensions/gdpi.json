@@ -1,0 +1,369 @@
+{
+  "protocol_version": 2,
+  "id": "gdpi",
+  "version": "1.1.0",
+  "authProfiles": {
+    "academic": {
+      "mode": "standard",
+      "label": "教务账号"
+    },
+    "living": {
+      "mode": "independent",
+      "label": "完美校园智能水电",
+      "fields": [
+        {
+          "key": "account",
+          "label": "学号/工号",
+          "required": true
+        },
+        {
+          "key": "customerCode",
+          "label": "完美校园学校编码（广东理工职业学院为 18018）",
+          "required": true,
+          "default": "18018"
+        }
+      ],
+      "prepare": [
+        {
+          "request": {
+            "method": "POST",
+            "url": "'https://xqh5.17wanxiao.com/smartWaterAndElectricityService/SWAEServlet'",
+            "headers": {
+              "Accept": "'*/*'",
+              "Origin": "'https://xqh5.17wanxiao.com'",
+              "Referer": "'https://xqh5.17wanxiao.com/userwaterelecmini/index.html'",
+              "X-Requested-With": "'com.newcapec.mobile.ncp'",
+              "User-Agent": "'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.6533.103 Mobile Safari/537.36 Wanxiao/5.8.6'"
+            },
+            "body": [
+              [
+                "param",
+                "'{\"cmd\":\"getbindroom\",\"account\":\"' + trim(account) + '\"}'"
+              ],
+              [
+                "customercode",
+                "trim(customerCode)"
+              ],
+              [
+                "method",
+                "'getbindroom'"
+              ],
+              [
+                "command",
+                "'JBSWaterElecService'"
+              ]
+            ]
+          },
+          "check": "body != null && str(body['result_']) == 'true' && body['body'] != null",
+          "message": "str(body['message_'])",
+          "error": "完美校园智能水电查询失败：请检查学号和学校编码",
+          "outputs": [
+            [
+              "roomVerify",
+              "regexFirst(str(body['body']), '\"roomverify\"\\s*:\\s*\"([^\"]*)\"', 1)"
+            ],
+            [
+              "roomName",
+              "regexFirst(str(body['body']), '\"roomfullname\"\\s*:\\s*\"([^\"]*)\"', 1)"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "capabilities": [
+    {
+      "id": "classrooms",
+      "kind": "records",
+      "auth": "academic",
+      "title": "空教室查询",
+      "action": "查询空教室",
+      "rowTitle": "pick(row, ['cdmc'])",
+      "parameters": [
+        {
+          "key": "date",
+          "label": "日期",
+          "widget": "date"
+        },
+        {
+          "key": "sections",
+          "label": "节次（留空查全天）",
+          "widget": "time",
+          "required": false
+        }
+      ],
+      "prepare": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "jwBase + '/cdjy/cdjy_cxKxcdlb.html?gnmkdm=N2155'",
+            "raw": true,
+            "acceptHttpError": true,
+            "headers": {
+              "Cookie": "trim(cookie)"
+            }
+          },
+          "outputs": [
+            [
+              "campusId",
+              "let sel = regexFirst(body, '(?is)<select[^>]*id=\"xqh_id\"[^>]*>([\\s\\S]*?)</select>', 1);\nlet opts = len(sel) > 0 ? regexAll(sel, '(?is)<option[^>]*>', 0) : [];\nlet valOf = fn(o) { trim(regexFirst(o, '(?is)value=\"([^\"]*)\"', 1)) };\nlet chosen = filter(opts, fn(o) { regexFirst(o, '(?is)selected', 0) != '' });\nlet nonEmpty = filter(opts, fn(o) { valOf(o) != '' });\nlet fromSelect = len(chosen) > 0 ? valOf(chosen[0]) : (len(nonEmpty) > 0 ? valOf(nonEmpty[0]) : '');\nlet hidden = trim(regexFirst(body, '(?is)<input[^>]*id=\"xqh_id\"[^>]*value=\"([^\"]*)\"', 1));\nfromSelect != '' ? fromSelect : (hidden != '' ? hidden : '1')"
+            ]
+          ]
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "jwBase + '/cdjy/cdjy_cxKxcdlb.html?doType=query&gnmkdm=N2155'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'",
+          "Referer": "jwBase + '/cdjy/cdjy_cxKxcdlb.html?gnmkdm=N2155'"
+        },
+        "body": [
+          [
+            "fwzt",
+            "'cx'"
+          ],
+          [
+            "xqh_id",
+            "campusId"
+          ],
+          [
+            "xnm",
+            "xnmValue"
+          ],
+          [
+            "xqm",
+            "xqmValue"
+          ],
+          [
+            "cdlb_id",
+            "''"
+          ],
+          [
+            "cdejlb_id",
+            "''"
+          ],
+          [
+            "qszws",
+            "''"
+          ],
+          [
+            "jszws",
+            "''"
+          ],
+          [
+            "cdmc",
+            "''"
+          ],
+          [
+            "lh",
+            "''"
+          ],
+          [
+            "jyfs",
+            "'0'"
+          ],
+          [
+            "cdjylx",
+            "''"
+          ],
+          [
+            "zcd",
+            "let start = trim(str(semesterStartDate));\nlet date = trim(query['date']);\nlet days = len(start) >= 10 ? daysBetween(start, date) : 0;\nlet week = days >= 0 ? days / 7 + 1 : 1;\nlet wc = int(weekCount);\nlet w = week < 1 ? 1 : (week > wc ? wc : week);\nlet pow2 = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608, 16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824];\nstr(pow2[w - 1])"
+          ],
+          [
+            "xqj",
+            "let date = trim(query['date']);\nlet d = daysBetween('2027-01-01', date);\nlet r = ((d % 7) + 7) % 7;\nlet dow = r + 5;\ndow > 7 ? str(dow - 7) : str(dow)"
+          ],
+          [
+            "jcd",
+            "let s = trim(str(query['sections']));\nlet parts = split(s, '-');\nlet pow2 = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];\nlen(s) == 0 || len(parts) != 2 ? '4095' : str(pow2[min(int(parts[1]), 14)] - pow2[max(min(int(parts[0]), 14) - 1, 0)])"
+          ],
+          [
+            "queryModel.showCount",
+            "str(pageSize)"
+          ],
+          [
+            "queryModel.currentPage",
+            "str(page)"
+          ],
+          [
+            "queryModel.sortName",
+            "'cdbh'"
+          ],
+          [
+            "queryModel.sortOrder",
+            "'asc'"
+          ]
+        ]
+      },
+      "check": "body != null && (body['items'] != null || body['rows'] != null)",
+      "message": "contains(str(body), 'login_slogin') || contains(str(body), '无功能权限') ? '教务登录已失效或没有空闲教室查询权限' : ''",
+      "error": "空教室查询失败：请确认已登录教务且学校开放了空闲教室查询",
+      "rows": "largestRows(body)",
+      "columns": [
+        {
+          "label": "校区",
+          "key": "campus",
+          "expr": "pick(row, ['xqmc'])"
+        },
+        {
+          "label": "教学楼",
+          "key": "building",
+          "expr": "pick(row, ['jxlmc', 'lh'])"
+        },
+        {
+          "label": "楼层",
+          "key": "floor",
+          "expr": "pick(row, ['lch'])"
+        },
+        {
+          "label": "座位数",
+          "key": "capacity",
+          "expr": "pick(row, ['sjzws', 'zws'])"
+        },
+        {
+          "label": "场地类别",
+          "expr": "pick(row, ['cdlbmc', 'cdejlbmc'])"
+        },
+        {
+          "label": "备注",
+          "expr": "pick(row, ['bz'])"
+        }
+      ],
+      "pagination": {
+        "size": 100,
+        "total": "let t = body['totalCount'] == null ? body['records'] : body['totalCount']; t == null ? '' : str(t)",
+        "maxPages": 20
+      }
+    },
+    {
+      "id": "electricity",
+      "kind": "records",
+      "auth": "living",
+      "title": "电费查询",
+      "action": "查询电费",
+      "rowTitle": "let p = jsonParse(body['body']);\nlet n = p != null && p['roomfullname'] != null ? trim(str(p['roomfullname'])) : '';\nn != '' ? n : (trim(str(roomName)) != '' ? trim(str(roomName)) : '宿舍')",
+      "request": {
+        "method": "POST",
+        "url": "'https://xqh5.17wanxiao.com/smartWaterAndElectricityService/SWAEServlet'",
+        "headers": {
+          "Accept": "'*/*'",
+          "Origin": "'https://xqh5.17wanxiao.com'",
+          "Referer": "'https://xqh5.17wanxiao.com/userwaterelecmini/index.html'",
+          "X-Requested-With": "'com.newcapec.mobile.ncp'",
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.6533.103 Mobile Safari/537.36 Wanxiao/5.8.6'"
+        },
+        "body": [
+          [
+            "param",
+            "'{\"cmd\":\"h5_getstuindexpage\",\"account\":\"' + trim(account) + '\",\"roomverify\":\"' + str(roomVerify) + '\"}'"
+          ],
+          [
+            "customercode",
+            "trim(customerCode)"
+          ],
+          [
+            "method",
+            "'h5_getstuindexpage'"
+          ],
+          [
+            "command",
+            "'JBSWaterElecService'"
+          ]
+        ]
+      },
+      "check": "body != null && str(body['result_']) == 'true' && body['body'] != null && jsonParse(body['body']) != null && str(jsonParse(body['body'])['result']) == '0'",
+      "message": "let p = body != null && body['body'] != null ? jsonParse(body['body']) : null;\np != null && p['message'] != null && len(trim(str(p['message']))) > 0 ? trim(str(p['message'])) : (body != null && body['message_'] != null ? str(body['message_']) : '')",
+      "error": "水电查询失败：请确认学号、完美校园学校编码以及宿舍房间已绑定",
+      "rows": "let p = jsonParse(body['body']);\nlet list = p != null && p['modlist'] != null ? p['modlist'] : [];\nfilter(list, fn(m) { contains(str(m['accode']), '5110') })",
+      "columns": [
+        {
+          "key": "balance",
+          "label": "剩余电量（kWh）",
+          "expr": "str(row['odd'])"
+        },
+        {
+          "key": "usage",
+          "label": "今日用电（kWh）",
+          "expr": "str(row['todayuse'])"
+        },
+        {
+          "key": "week",
+          "label": "近7日用电（kWh）",
+          "expr": "row['weekuselist'] != null ? join(map(row['weekuselist'], fn(w) { str(w['daydate']) + ' ' + str(w['dayuse']) }), '；') : ''"
+        },
+        {
+          "key": "device",
+          "label": "设备编号",
+          "expr": "str(row['mac'])"
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "kind": "records",
+      "auth": "living",
+      "title": "水费查询",
+      "action": "查询水费",
+      "rowTitle": "let p = jsonParse(body['body']);\nlet n = p != null && p['roomfullname'] != null ? trim(str(p['roomfullname'])) : '';\nn != '' ? n : (trim(str(roomName)) != '' ? trim(str(roomName)) : '宿舍')",
+      "request": {
+        "method": "POST",
+        "url": "'https://xqh5.17wanxiao.com/smartWaterAndElectricityService/SWAEServlet'",
+        "headers": {
+          "Accept": "'*/*'",
+          "Origin": "'https://xqh5.17wanxiao.com'",
+          "Referer": "'https://xqh5.17wanxiao.com/userwaterelecmini/index.html'",
+          "X-Requested-With": "'com.newcapec.mobile.ncp'",
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.6533.103 Mobile Safari/537.36 Wanxiao/5.8.6'"
+        },
+        "body": [
+          [
+            "param",
+            "'{\"cmd\":\"h5_getstuindexpage\",\"account\":\"' + trim(account) + '\",\"roomverify\":\"' + str(roomVerify) + '\"}'"
+          ],
+          [
+            "customercode",
+            "trim(customerCode)"
+          ],
+          [
+            "method",
+            "'h5_getstuindexpage'"
+          ],
+          [
+            "command",
+            "'JBSWaterElecService'"
+          ]
+        ]
+      },
+      "check": "body != null && str(body['result_']) == 'true' && body['body'] != null && jsonParse(body['body']) != null && str(jsonParse(body['body'])['result']) == '0'",
+      "message": "let p = body != null && body['body'] != null ? jsonParse(body['body']) : null;\np != null && p['message'] != null && len(trim(str(p['message']))) > 0 ? trim(str(p['message'])) : (body != null && body['message_'] != null ? str(body['message_']) : '')",
+      "error": "水电查询失败：请确认学号、完美校园学校编码以及宿舍房间已绑定",
+      "rows": "let p = jsonParse(body['body']);\nlet list = p != null && p['modlist'] != null ? p['modlist'] : [];\nfilter(list, fn(m) { contains(str(m['accode']), '5120') })",
+      "columns": [
+        {
+          "key": "balance",
+          "label": "剩余水量（吨）",
+          "expr": "str(row['odd'])"
+        },
+        {
+          "key": "usage",
+          "label": "今日用水（吨）",
+          "expr": "str(row['todayuse'])"
+        },
+        {
+          "key": "week",
+          "label": "近7日用水（吨）",
+          "expr": "row['weekuselist'] != null ? join(map(row['weekuselist'], fn(w) { str(w['daydate']) + ' ' + str(w['dayuse']) }), '；') : ''"
+        },
+        {
+          "key": "device",
+          "label": "设备编号",
+          "expr": "str(row['mac'])"
+        }
+      ]
+    }
+  ]
+}
