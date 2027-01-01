@@ -1,6 +1,7 @@
 package com.nangua.nmcake.feature.campus.runtime
 
 import android.app.Application
+import com.nangua.nmcake.domain.campus.CampusExpr
 import com.nangua.nmcake.domain.campus.CampusExprEngine
 import com.nangua.nmcake.feature.campus.pack.CampusPackRepository
 import com.nangua.nmcake.feature.importing.ShiguangWarehouse
@@ -14,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -31,6 +33,26 @@ class BundledGdpiTest {
             assertNotNull(pack.recordsCapability("exams"))
             assertNotNull(pack.recordsCapability("credits"))
             assertEquals("gdpi", repo.installedPack(context, "gdpi")?.id)
+        } finally {
+            repo.uninstall(context, "gdpi")
+        }
+    }
+
+    @Test fun bundledGdpiTermCodesFollowAcademicTermAcrossNewYear() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val repo = CampusPackRepository.shared
+        val summary = requireNotNull(repo.cachedCatalogue(context)?.packs?.firstOrNull { it.id == "gdpi" })
+        val pack = repo.downloadPack(context, summary)
+        try {
+            val january = CampusExprEngine(pack.defs, todayProvider = { LocalDate.of(2027, 1, 1) })
+            assertEquals("2026", january.eval(CampusExpr.parse("xnmValue")))
+            assertEquals("3", january.eval(CampusExpr.parse("xqmValue")))
+            val february = CampusExprEngine(pack.defs, todayProvider = { LocalDate.of(2027, 2, 1) })
+            assertEquals("2026", february.eval(CampusExpr.parse("xnmValue")))
+            assertEquals("12", february.eval(CampusExpr.parse("xqmValue")))
+            val august = CampusExprEngine(pack.defs, todayProvider = { LocalDate.of(2027, 8, 1) })
+            assertEquals("2027", august.eval(CampusExpr.parse("xnmValue")))
+            assertEquals("3", august.eval(CampusExpr.parse("xqmValue")))
         } finally {
             repo.uninstall(context, "gdpi")
         }

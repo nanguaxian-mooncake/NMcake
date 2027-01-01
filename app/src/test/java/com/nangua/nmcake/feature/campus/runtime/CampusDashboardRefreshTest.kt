@@ -2,6 +2,7 @@ package com.nangua.nmcake.feature.campus.runtime
 
 import android.app.Application
 import com.nangua.nmcake.data.campus.CampusCacheStore
+import com.nangua.nmcake.domain.campus.CampusExamEntry
 import com.nangua.nmcake.domain.campus.CampusRecord
 import com.nangua.nmcake.feature.campus.pack.CampusPackRepository
 import kotlinx.coroutines.runBlocking
@@ -81,6 +82,50 @@ class CampusDashboardRefreshTest {
             assertEquals("today", CampusCacheStore.loadGrades(context).records.single().title)
             assertEquals("other", CampusCacheStore.loadCredits(context).records.single().title)
             assertEquals(24, CampusCacheStore.loadMeta(context).update.intervalHours)
+        } finally {
+            repo.uninstall(context, pack.id)
+            server.shutdown()
+        }
+    }
+
+    @Test fun emptyExamQueryKeepsPreviouslyCachedExams() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val repo = CampusPackRepository.shared
+        val server = MockWebServer()
+        server.start()
+        val pack = repo.loadDebugPack("""
+            {"protocol_version":2,"id":"examkeep","name":"Test","version":"1.0.0","fields":[],
+             "capabilities":[
+              {"id":"exams","kind":"records","request":{"url":"'${server.url("/exams")}'"},
+               "rows":"body['rows']","rowTitle":"row","columns":[]}
+             ]}
+        """.trimIndent())
+        try {
+            repo.selectPack(context, pack.id)
+            CampusCacheStore.saveExams(
+                context,
+                pack.id,
+                listOf(
+                    CampusExamEntry(
+                        id = "cp_exam_examkeep_1",
+                        title = "cached exam",
+                        date = "2027-01-10",
+                        startTime = "09:00",
+                        endTime = "11:00",
+                        location = "A101",
+                        seat = "",
+                        note = "",
+                    ),
+                ),
+                10,
+            )
+            server.enqueue(MockResponse().setBody("""{"rows":[]}"""))
+            assertTrue(CampusDashboardRefresh.refresh(context, pack.id))
+            assertEquals(listOf("cached exam"), CampusCacheStore.loadExams(context).exams.map { it.title })
+            server.enqueue(MockResponse().setBody("""{"rows":["new exam"]}"""))
+            assertTrue(CampusDashboardRefresh.refresh(context, pack.id))
+            assertEquals(listOf("new exam"), CampusCacheStore.loadExams(context).exams.map { it.title })
+            assertEquals(2, server.requestCount)
         } finally {
             repo.uninstall(context, pack.id)
             server.shutdown()

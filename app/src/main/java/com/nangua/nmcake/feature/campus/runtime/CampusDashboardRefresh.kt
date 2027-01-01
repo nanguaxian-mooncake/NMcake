@@ -128,8 +128,14 @@ internal object CampusDashboardRefresh {
                     CampusCacheStore.CapabilityExams -> {
                         val entries = CampusExamParser.toEntries(packId, records)
                             .sortedWith(compareBy({ it.date }, { it.startTime }))
-                        CampusCacheStore.saveExams(app, packId, entries, now)
-                        syncCampusExamsToSchedule(app, packId, entries)
+                        val cached = CampusCacheStore.loadExams(app)
+                            .takeIf { it.packId == packId }?.exams.orEmpty()
+                        // A term-bound query can return nothing when the term boundary is wrong or
+                        // the server is briefly empty; never wipe exams already cached for this school.
+                        if (entries.isNotEmpty() || cached.isEmpty()) {
+                            CampusCacheStore.saveExams(app, packId, entries, now)
+                            syncCampusExamsToSchedule(app, packId, entries)
+                        }
                     }
                     CampusCacheStore.CapabilityGrades -> CampusCacheStore.saveGrades(app, packId, records, now)
                     CampusCacheStore.CapabilityCredits -> CampusCacheStore.saveCredits(app, packId, records, now)

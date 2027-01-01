@@ -92,14 +92,20 @@ internal fun CampusExamsPage(
                     val entries = CampusExamParser.toEntries(pack.id, records)
                         .sortedWith(compareBy({ it.date }, { it.startTime }))
                     val now = System.currentTimeMillis()
-                    CampusCacheStore.saveExams(context, pack.id, entries, now)
-                    CampusCacheStore.updateMeta(context) { meta ->
-                        meta.copy(capabilitySyncedAt = meta.capabilitySyncedAt + (CampusCacheStore.CapabilityExams to now))
+                    val cached = CampusCacheStore.loadExams(context)
+                        .takeIf { it.packId == pack.id }?.exams.orEmpty()
+                    // Keep already-cached exams when the query unexpectedly comes back empty.
+                    val keptCache = entries.isEmpty() && cached.isNotEmpty()
+                    if (!keptCache) {
+                        CampusCacheStore.saveExams(context, pack.id, entries, now)
+                        CampusCacheStore.updateMeta(context) { meta ->
+                            meta.copy(capabilitySyncedAt = meta.capabilitySyncedAt + (CampusCacheStore.CapabilityExams to now))
+                        }
                     }
-                    val scheduledCount = runCatching {
+                    val scheduledCount = if (keptCache) 0 else runCatching {
                         syncCampusExamsToSchedule(context, pack.id, entries, appState)
                     }.getOrDefault(0)
-                    entries.size to scheduledCount
+                    (if (keptCache) cached.size else entries.size) to scheduledCount
                 }
             }.onSuccess { (totalCount, scheduledCount) ->
                 statusIsError = false
