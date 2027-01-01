@@ -1,13 +1,13 @@
 {
-  "apk_bytes": 7339730,
+  "apk_bytes": 7374344,
   "components": {
     "META-INF": 38412,
-    "assets": 29420,
-    "dex": 5682859,
+    "assets": 48969,
+    "dex": 5686478,
     "lib": 35592,
-    "other": 62349,
-    "res": 927936,
-    "resources.arsc": 486284
+    "other": 62399,
+    "res": 927953,
+    "resources.arsc": 486668
   },
   "tolerance_bytes": 262144,
   "tolerance_percent": 2.0

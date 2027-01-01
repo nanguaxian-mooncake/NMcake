@@ -99,9 +99,9 @@
 ## 下载与版本
 
 - **官方网站**：<https://www.nmcake.pwapi.cn>
-- **当前版本**：`1.0.4`（`versionCode 5`），包名 `com.nangua.nmcake`，最低 Android 8.0（API 26），目标 SDK 36。
-- **GitHub Releases**：<https://github.com/nanguaxian-mooncake/NMcake/releases/tag/v1.0.4>（资产 `NMcake-1.0.4.apk`）
-- **Gitee Releases（应用内更新源）**：<https://gitee.com/wzhsbwssg/NMcake/releases/tag/v1.0.4>（资产 `NMcake-1.0.4.apk`）
+- **当前版本**：`1.0.5`（`versionCode 6`），包名 `com.nangua.nmcake`，最低 Android 8.0（API 26），目标 SDK 36。
+- **GitHub Releases**：<https://github.com/nanguaxian-mooncake/NMcake/releases/tag/v1.0.5>（资产 `NMcake-1.0.5.apk`）
+- **Gitee Releases（应用内更新源）**：<https://gitee.com/wzhsbwssg/NMcake/releases/tag/v1.0.5>（资产 `NMcake-1.0.5.apk`）
 - **ColorOS 课程组件**：tag `course-component-1.0.0`，资产 `NMcake-ColorOS-Course-Component.apk`（与主应用同一签名）
 
 > 主应用与 ColorOS 组件使用同一张新签名证书（CN=NMcake），与官方 SleepDown 的签名不同，无法覆盖安装官方版本；如需迁移请先导出 `.sleepdown` 备份，再在 NMcake课程表 中恢复。
