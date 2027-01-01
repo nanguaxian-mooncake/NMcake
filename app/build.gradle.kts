@@ -18,7 +18,7 @@ val releaseStoreFilePath = releaseSecret("nmcake.releaseStoreFile", "NMCAKE_RELE
 val releaseStorePassword = releaseSecret("nmcake.releaseStorePassword", "NMCAKE_RELEASE_STORE_PASSWORD")
 val releaseKeyAlias = releaseSecret("nmcake.releaseKeyAlias", "NMCAKE_RELEASE_KEY_ALIAS")
 val releaseKeyPassword = releaseSecret("nmcake.releaseKeyPassword", "NMCAKE_RELEASE_KEY_PASSWORD")
-val nmcakeVersionName = "1.0.5"
+val nmcakeVersionName = "1.0.6"
 val skipReleaseResourceShrink = providers.gradleProperty("sleepdown.skipReleaseResourceShrink")
     .map(String::toBoolean)
     .getOrElse(false)
@@ -86,7 +86,7 @@ android {
         applicationId = "com.nangua.nmcake"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
+        versionCode = 7
         versionName = nmcakeVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SLEEPDOWN_API_BASE_URL", "\"https://nmcake.pwapi.cn\"")

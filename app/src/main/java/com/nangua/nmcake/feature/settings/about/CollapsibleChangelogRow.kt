@@ -36,6 +36,7 @@ import com.itos.coui.layout.CouiPageDefaults
 import com.nangua.nmcake.ui.settings.SettingsBasicComponent
 
 private val changelogReleaseDates = mapOf(
+    "1.0.6" to "2027-01-02",
     "1.0.5" to "2027-01-01",
     "1.0.4" to "2027-01-01",
     "1.0.3" to "2027-01-01",
