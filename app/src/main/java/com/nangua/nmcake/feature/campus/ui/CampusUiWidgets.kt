@@ -604,6 +604,8 @@ internal fun CampusCouiNoticeGroup(
     backdrop: Backdrop?,
     isError: Boolean = false,
     isSuccess: Boolean = false,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     val icon = when {
         isError -> Icons.Rounded.ErrorOutline
@@ -628,7 +630,61 @@ internal fun CampusCouiNoticeGroup(
                 )
             },
         )
+        if (actionText != null && onAction != null) {
+            CampusCouiButton(
+                text = actionText,
+                onClick = onAction,
+                primary = false,
+                compact = true,
+                backdrop = backdrop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = CouiPageDefaults.rowPadding, end = CouiPageDefaults.rowPadding, bottom = 12.dp),
+            )
+        }
     }
+}
+
+@Composable
+internal fun CampusCouiSwitchItem(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = CouiTheme.colorScheme
+    Item(
+        modifier = modifier,
+        onClick = { if (enabled) onCheckedChange(!checked) },
+        enabled = enabled,
+        dark = CouiTheme.isDark,
+        title = {
+            CouiText(
+                text = title,
+                kind = CouiTextKind.ItemTitle,
+                color = colors.onSurface.copy(alpha = if (enabled) 1f else 0.3f),
+            )
+        },
+        summary = {
+            CouiText(
+                text = summary,
+                kind = CouiTextKind.ItemSummary,
+                color = colors.onSurfaceVariant,
+            )
+        },
+        trailing = {
+            com.itos.coui.switch.Switch(
+                modifier = Modifier.padding(start = 12.dp),
+                checked = checked,
+                onCheckedChange = { if (enabled) onCheckedChange(it) },
+                enabled = enabled,
+                dark = CouiTheme.isDark,
+                colors = com.itos.coui.switch.CouiSwitchDefaults.colors(colors.accent, CouiTheme.isDark),
+            )
+        },
+    )
 }
 
 @Composable

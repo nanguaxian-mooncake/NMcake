@@ -46,6 +46,7 @@ internal data class CampusTimetableRefreshOutcome(
     val result: CampusTimetableResult? = null,
     val diff: CampusTimetableDiffSummary? = null,
     val retryable: Boolean = false,
+    val sessionExpired: Boolean = false,
 )
 
 internal object CampusTimetableFrequency {
@@ -227,7 +228,7 @@ internal object CampusTimetableRefreshCoordinator {
             } else {
                 repository.activeSnapshot()
             }
-            val result = CampusPackRuntime().fetchTimetable(pack, creds, spec)
+            val result = campusPackRuntime(app).fetchTimetable(pack, creds, spec)
             if (CampusPackRepository.shared.selectedPackId(app) != pack.id ||
                 CampusCredentialStore.load(app, pack.id) != creds ||
                 (dashboardPackId != null && AutoRefreshReviewStore.load(app) != null)
@@ -284,6 +285,13 @@ internal object CampusTimetableRefreshCoordinator {
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (expired: CampusSessionExpiredException) {
+            CampusTimetableRefreshOutcome(
+                success = false,
+                hasPendingReview = false,
+                message = app.getString(R.string.campus_session_expired_notice),
+                sessionExpired = true,
+            )
         } catch (io: IOException) {
             CampusTimetableRefreshOutcome(
                 success = false,

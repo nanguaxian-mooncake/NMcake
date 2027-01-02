@@ -130,6 +130,7 @@ import com.nangua.nmcake.core.ui.theme.appUsesDarkTheme
 import com.nangua.nmcake.core.wallpaper.loadWallpaperSource
 import com.nangua.nmcake.data.campus.CampusCacheStore
 import com.nangua.nmcake.data.campus.CampusCredentialStore
+import com.nangua.nmcake.data.campus.CampusSessionStatusStore
 import com.nangua.nmcake.defaultConfig
 import com.nangua.nmcake.domain.campus.CampusCapabilitySummary
 import com.nangua.nmcake.domain.campus.CampusPackParser
@@ -144,6 +145,7 @@ import com.nangua.nmcake.domain.campus.CampusPackSummary
 import com.nangua.nmcake.feature.campus.pack.CampusPackRepository
 import com.nangua.nmcake.feature.campus.runtime.CampusDashboardRefresh
 import com.nangua.nmcake.feature.campus.runtime.CampusPackRuntime
+import com.nangua.nmcake.feature.campus.runtime.campusPackRuntime
 import com.nangua.nmcake.feature.campus.runtime.CampusTimetableFrequency
 import com.nangua.nmcake.feature.campus.runtime.CampusTimetableRefreshCoordinator
 import com.nangua.nmcake.feature.campus.runtime.CampusTimetableRefreshWorker
@@ -232,10 +234,13 @@ internal fun CampusSchoolAccountPage(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val repository = remember { CampusPackRepository.shared }
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { campusPackRuntime(context) }
 
     var activePack by remember { mutableStateOf(repository.activePack(context)) }
     var autoRefreshProfile by remember { mutableStateOf(AutoRefreshScheduleStore.load(context)) }
+    LaunchedEffect(context) {
+        AutoRefreshScheduleStore.observe(context).collect { autoRefreshProfile = it }
+    }
     var catalogue by remember { mutableStateOf<CampusPackCatalogue?>(null) }
     var catalogueLoaded by remember { mutableStateOf(false) }
     var installedPacks by remember { mutableStateOf(listOfNotNull(activePack)) }
@@ -510,6 +515,12 @@ internal fun CampusSchoolAccountPage(
                 val currentPack = activePack
                 val currentAuto = autoRefreshProfile
                 var metaVersion by remember { mutableIntStateOf(0) }
+                val sessionExpiredState by CampusSessionStatusStore.observe(context).collectAsStateWithLifecycle()
+                val dashboardCredentials = remember(currentPack?.id, credentialVersion) {
+                    currentPack?.let { CampusCredentialStore.load(context, it.id) }.orEmpty()
+                }
+                val packSessionExpired = currentPack != null &&
+                    sessionExpiredState?.matches(currentPack.id, dashboardCredentials) == true
 
                 val matchingPacks = remember(currentPack, currentAuto?.schoolName, allPacks) {
                     val key = campusSchoolKey(currentAuto?.schoolName.orEmpty())
@@ -535,6 +546,7 @@ internal fun CampusSchoolAccountPage(
                             metaVersion = metaVersion,
                             sharedPackAvailable = matchingPacks.isNotEmpty(),
                             credentialVersion = credentialVersion,
+                            packSessionExpired = packSessionExpired,
                             dialogConfig = appState?.config ?: defaultConfig(),
                             backdrop = backdrop,
                             bannerText = bannerText,
@@ -583,6 +595,7 @@ internal fun CampusSchoolAccountPage(
                                         setStatus(context.getString(R.string.campus_school_sign_out_ok), success = true)
                                     } else if (currentAuto != null) {
                                         runCatching { AutoRefreshScheduleCoordinator.logout(context) }
+                                        CampusSessionStatusStore.clear(context)
                                         setStatus(context.getString(R.string.campus_school_sign_out_ok), success = true)
                                     }
                                     reloadLocal()
@@ -1648,6 +1661,7 @@ private fun CampusPackSetupPage(
                                         runCatching {
                                             val resolved = CampusCredentialStore.resolve(pack, storedKeys, draftValues.toMap())
                                             CampusCredentialStore.save(context, pack.id, resolved)
+                                            CampusSessionStatusStore.clear(context)
                                             onSaved(pack, context.getString(R.string.campus_school_save_ok))
                                         }.onFailure { err ->
                                             feedback = context.getString(
@@ -1719,6 +1733,7 @@ private fun CampusAccountDashboard(
     metaVersion: Int,
     sharedPackAvailable: Boolean,
     credentialVersion: Int,
+    packSessionExpired: Boolean,
     dialogConfig: ScheduleConfigEntity,
     backdrop: Backdrop?,
     bannerText: String?,
@@ -1773,11 +1788,13 @@ private fun CampusAccountDashboard(
     val packSupportsTimetable = pack?.timetableCapability() != null
     val schoolName = pack?.name?.resolve() ?: autoRefresh?.schoolName.orEmpty()
     val statusLine = when {
+        pack != null && packConfigured && packSessionExpired -> stringResource(R.string.campus_account_session_expired)
         pack != null && packConfigured -> stringResource(R.string.campus_account_signed_in)
         pack != null -> stringResource(R.string.campus_account_pending_config)
         autoRefresh != null -> autoRefresh.connection.localizedLabel(context.resources)
         else -> ""
     }
+    var reminderEnabled by remember { mutableStateOf(CampusCacheStore.isSessionReminderEnabled(context)) }
     val frequencyLabel = when {
         pack != null -> when (CampusTimetableFrequency.selectedIndex(meta.update.intervalHours)) {
             1 -> stringResource(R.string.settings_detail_daily)
@@ -1813,6 +1830,24 @@ private fun CampusAccountDashboard(
                     backdrop = backdrop,
                     isError = bannerIsError,
                     isSuccess = bannerIsSuccess,
+                )
+            }
+            if (pack != null && packConfigured && packSessionExpired) {
+                CampusCouiNoticeGroup(
+                    text = stringResource(R.string.campus_session_expired_notice),
+                    backdrop = backdrop,
+                    isError = true,
+                    actionText = stringResource(R.string.campus_session_relogin_action),
+                    onAction = onEditCredentials,
+                )
+            }
+            if (pack == null && autoRefresh != null && autoRefresh.connection == RefreshConnection.SignInRequired) {
+                CampusCouiNoticeGroup(
+                    text = stringResource(R.string.campus_auto_refresh_session_expired),
+                    backdrop = backdrop,
+                    isError = true,
+                    actionText = stringResource(R.string.campus_session_relogin_action),
+                    onAction = onOpenTimetableUpdate,
                 )
             }
 
@@ -2019,6 +2054,17 @@ private fun CampusAccountDashboard(
                     )
                     CampusCouiDivider()
                 }
+                CampusCouiDivider()
+                CampusCouiSwitchItem(
+                    title = stringResource(R.string.campus_session_reminder_title),
+                    summary = stringResource(R.string.campus_session_reminder_summary),
+                    checked = reminderEnabled,
+                    onCheckedChange = {
+                        reminderEnabled = it
+                        CampusCacheStore.setSessionReminderEnabled(context, it)
+                    },
+                )
+                CampusCouiDivider()
                 CampusCouiItem(
                     title = stringResource(R.string.campus_account_switch_school),
                     trailing = {

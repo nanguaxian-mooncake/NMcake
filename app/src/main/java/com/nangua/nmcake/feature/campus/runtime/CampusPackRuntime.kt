@@ -59,6 +59,7 @@ class CampusPackRuntime(
     private val captchaHandler: ((image: Any?, modelName: String) -> String)? = null,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
     private val maxWeeklyConcurrency: Int = 4,
+    private val onSessionState: ((pack: CampusPack, credentials: Map<String, String>, expired: Boolean) -> Unit)? = null,
 ) {
     private data class SessionHandle(
         val key: String,
@@ -74,33 +75,43 @@ class CampusPackRuntime(
     )
 
     suspend fun testLogin(pack: CampusPack, credentials: Map<String, String>) = withContext(Dispatchers.IO) {
-        val session = acquireSession(pack, credentials, forceFresh = true)
-        val env = LinkedHashMap<String, Any?>()
-        env.putAll(credentials)
-        env.putAll(session.outputs)
-        runPrepareSteps(pack, pack.prepare, env, session.jar)
-        if (pack.login == null && pack.prepare.none { it.check != null }) {
-            // Cookie-only packs without a prepare check must actually contact the declared service.
-            when (val capability = pack.capabilities.first()) {
-                is CampusTimetableSpec -> {
-                    env["week"] = if (capability.probe) null else 1L
-                    val response = envWithResponse(env, executeRequest(pack, capability.request, env, session.jar))
-                    requireCheck(pack, capability.check, capability.message, capability.errorText?.resolve(), response, "课表加载失败")
-                    capability.totalWeeks?.let {
-                        val value = evalExpr(pack, it, response)
-                        if (!capability.once || value != null) checkedWeekCount(CampusExprEngine.toLong(value))
+        try {
+            val session = acquireSession(pack, credentials, forceFresh = true)
+            val env = LinkedHashMap<String, Any?>()
+            env.putAll(credentials)
+            env.putAll(session.outputs)
+            runPrepareSteps(pack, pack.prepare, env, session.jar)
+            if (pack.login == null && pack.prepare.none { it.check != null }) {
+                // Cookie-only packs without a prepare check must actually contact the declared service.
+                when (val capability = pack.capabilities.first()) {
+                    is CampusTimetableSpec -> {
+                        env["week"] = if (capability.probe) null else 1L
+                        val outcome = executeRequest(pack, capability.request, env, session.jar)
+                        checkSessionExpired(pack, env, outcome)
+                        val response = envWithResponse(env, outcome)
+                        requireCheck(pack, capability.check, capability.message, capability.errorText?.resolve(), response, "课表加载失败")
+                        capability.totalWeeks?.let {
+                            val value = evalExpr(pack, it, response)
+                            if (!capability.once || value != null) checkedWeekCount(CampusExprEngine.toLong(value))
+                        }
                     }
-                }
-                is CampusRecordsSpec -> {
-                    runPrepareSteps(pack, capability.prepare, env, session.jar)
-                    capability.pagination?.let {
-                        env["page"] = 1L
-                        env["pageSize"] = it.size.toLong()
+                    is CampusRecordsSpec -> {
+                        runPrepareSteps(pack, capability.prepare, env, session.jar)
+                        capability.pagination?.let {
+                            env["page"] = 1L
+                            env["pageSize"] = it.size.toLong()
+                        }
+                        val outcome = executeRequest(pack, capability.request, env, session.jar)
+                        checkSessionExpired(pack, env, outcome)
+                        val response = envWithResponse(env, outcome)
+                        requireCheck(pack, capability.check, capability.message, capability.errorText?.resolve(), response, "查询失败")
                     }
-                    val response = envWithResponse(env, executeRequest(pack, capability.request, env, session.jar))
-                    requireCheck(pack, capability.check, capability.message, capability.errorText?.resolve(), response, "查询失败")
                 }
             }
+            onSessionState?.invoke(pack, credentials, false)
+        } catch (expired: CampusSessionExpiredException) {
+            onSessionState?.invoke(pack, credentials, true)
+            throw expired
         }
     }
 
@@ -659,16 +670,25 @@ class CampusPackRuntime(
         account: ServiceAccount? = null,
         block: suspend (SessionHandle) -> T,
     ): T {
+        // Independent auth profiles own separate credentials; never let them mark the school session.
+        val notify = onSessionState?.takeIf { account?.namespace == null }
         val first = acquireSession(pack, credentials, forceFresh = false, account = account)
         return try {
-            block(first)
+            val result = try {
+                block(first)
+            } catch (expired: CampusSessionExpiredException) {
+                if (pack.login == null) throw expired
+                // A concurrent request may already have replaced the expired session.
+                val cache = if (account?.namespace != null) serviceSessions else sessionCache
+                cache.invalidate(first.key, first.cached)
+                val refreshed = acquireSession(pack, credentials, forceFresh = false, account = account)
+                block(refreshed)
+            }
+            notify?.invoke(pack, credentials, false)
+            result
         } catch (expired: CampusSessionExpiredException) {
-            if (pack.login == null) throw expired
-            // A concurrent request may already have replaced the expired session.
-            val cache = if (account?.namespace != null) serviceSessions else sessionCache
-            cache.invalidate(first.key, first.cached)
-            val refreshed = acquireSession(pack, credentials, forceFresh = false, account = account)
-            block(refreshed)
+            notify?.invoke(pack, credentials, true)
+            throw expired
         }
     }
 
@@ -835,7 +855,7 @@ class CampusPackRuntime(
                 acceptHttpError = spec.acceptHttpError,
             )
         } catch (e: CampusHttpException) {
-            if (checkAuth && pack.login != null && e.status == 401) {
+            if (checkAuth && (pack.login != null || pack.sessionExpired != null) && e.status == 401) {
                 throw CampusSessionExpiredException("登录已失效")
             }
             throw e
@@ -847,9 +867,10 @@ class CampusPackRuntime(
     }
 
     private fun checkSessionExpired(pack: CampusPack, baseEnv: Map<String, Any?>, outcome: RequestOutcome) {
-        val login = pack.login ?: return
+        val expiredExpr = pack.sessionExpired ?: pack.login?.sessionExpired
+        if (pack.login == null && expiredExpr == null) return
         if (outcome.result.status == 401) throw CampusSessionExpiredException("登录已失效")
-        val expiredExpr = login.sessionExpired ?: return
+        if (expiredExpr == null) return
         val checkEnv = LinkedHashMap(baseEnv)
         checkEnv["httpStatus"] = outcome.result.status.toLong()
         checkEnv["finalUrl"] = outcome.result.finalUrl

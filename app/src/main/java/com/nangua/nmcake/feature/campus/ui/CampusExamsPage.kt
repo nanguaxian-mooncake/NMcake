@@ -42,7 +42,8 @@ import com.nangua.nmcake.data.campus.CampusCredentialStore
 import com.nangua.nmcake.domain.campus.CampusDatedExam
 import com.nangua.nmcake.domain.campus.CampusExamParser
 import com.nangua.nmcake.domain.campus.sanitizeExamNote
-import com.nangua.nmcake.feature.campus.runtime.CampusPackRuntime
+import com.nangua.nmcake.feature.campus.runtime.CampusSessionExpiredException
+import com.nangua.nmcake.feature.campus.runtime.campusPackRuntime
 import com.nangua.nmcake.feature.campus.runtime.autoSyncCampusExamsToSchedule
 import com.nangua.nmcake.feature.campus.runtime.syncCampusExamsToSchedule
 import kotlinx.coroutines.Dispatchers
@@ -64,11 +65,12 @@ internal fun CampusExamsPage(
     val scope = rememberCoroutineScope()
     val pack = records.pack
     val examsSpec = pack?.recordsCapability(CampusCacheStore.CapabilityExams)
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { campusPackRuntime(context) }
 
     var syncing by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
+    var sessionExpiredError by remember { mutableStateOf(false) }
 
     val configured = records.configured
 
@@ -84,6 +86,7 @@ internal fun CampusExamsPage(
         if (syncing || !configured || examsSpec == null || pack == null) return
         syncing = true
         statusText = null
+        sessionExpiredError = false
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -109,6 +112,7 @@ internal fun CampusExamsPage(
                 }
             }.onSuccess { (totalCount, scheduledCount) ->
                 statusIsError = false
+                sessionExpiredError = false
                 statusText = if (scheduledCount > 0) {
                     context.getString(R.string.campus_exams_synced_schedule_ok, totalCount, scheduledCount)
                 } else {
@@ -116,8 +120,11 @@ internal fun CampusExamsPage(
                 }
                 onDataChanged()
             }.onFailure { err ->
+                val expired = err is CampusSessionExpiredException
                 statusIsError = true
-                statusText = context.getString(R.string.campus_error_prefix, err.message ?: err.javaClass.simpleName)
+                sessionExpiredError = expired
+                statusText = if (expired) context.getString(R.string.campus_session_expired_notice)
+                else context.getString(R.string.campus_error_prefix, err.message ?: err.javaClass.simpleName)
             }
             syncing = false
         }
@@ -143,7 +150,14 @@ internal fun CampusExamsPage(
     ) {
         item(key = "notices") {
             statusText?.let {
-                CampusCouiNoticeGroup(text = it, backdrop = backdrop, isError = statusIsError, isSuccess = !statusIsError)
+                CampusCouiNoticeGroup(
+                    text = it,
+                    backdrop = backdrop,
+                    isError = statusIsError,
+                    isSuccess = !statusIsError,
+                    actionText = if (sessionExpiredError) stringResource(R.string.campus_session_relogin_action) else null,
+                    onAction = if (sessionExpiredError) onOpenSchoolAccount else null,
+                )
             }
 
             if (!configured) {

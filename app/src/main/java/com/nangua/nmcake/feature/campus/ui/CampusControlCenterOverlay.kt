@@ -121,6 +121,7 @@ import com.nangua.nmcake.core.ui.time.rememberCurrentMinute
 import com.nangua.nmcake.core.wallpaper.loadWallpaperSource
 import com.nangua.nmcake.data.campus.CampusCacheStore
 import com.nangua.nmcake.data.campus.CampusCredentialStore
+import com.nangua.nmcake.data.campus.CampusSessionStatusStore
 import com.nangua.nmcake.domain.campus.CampusCreditsCalculator
 import com.nangua.nmcake.domain.campus.CampusCreditRequirementProgress
 import com.nangua.nmcake.domain.campus.CampusCreditSummary
@@ -131,8 +132,10 @@ import com.nangua.nmcake.domain.campus.CampusExamAgenda
 import com.nangua.nmcake.feature.campus.pack.CampusPackRepository
 import com.nangua.nmcake.feature.campus.runtime.autoSyncCampusExamsToSchedule
 import com.nangua.nmcake.feature.campus.runtime.CampusDashboardRefresh
+import com.nangua.nmcake.feature.campus.runtime.CampusSessionAlerts
 import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshReviewStore
 import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshScheduleStore
+import com.nangua.nmcake.feature.schedule.autorefresh.RefreshConnection
 import com.nangua.nmcake.glass.LocalGlassCoordinatesFrozen
 import com.nangua.nmcake.transition.legacy.HomeAnchoredMorphGeometry
 import com.nangua.nmcake.transition.legacy.sharedViewGeometry
@@ -176,6 +179,7 @@ internal data class CampusControlPreview(
     val userNickname: String = "",
     val userAvatarPath: String? = null,
     val schoolConfigured: Boolean = false,
+    val sessionExpired: Boolean = false,
     val academic: List<CampusServiceId> = emptyList(),
     val scheduleSchoolId: String? = null,
     val autoRefreshStatus: String = "",
@@ -307,6 +311,10 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
     val required = if (hasReq) progress.sumOf { it.required } else gradeSummary.total
     val latestCapSync = (meta.capabilitySyncedAt.values + meta.update.lastUpdatedAt)
         .filter { it > 0L }.maxOrNull() ?: 0L
+    val packSessionExpired = pack != null && packConfigured && CampusSessionAlerts.packExpired(
+        context, pack, CampusCredentialStore.load(context, pack.id),
+    )
+    val autoRefreshExpired = autoRefresh?.connection == RefreshConnection.SignInRequired
 
     return CampusControlPreview(
         records = if (includeRecords) CampusRecordsSnapshot(
@@ -318,6 +326,7 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
         userNickname = meta.userNickname.trim(),
         userAvatarPath = CampusCacheStore.resolveUserAvatarPath(context, autoRefresh?.avatarPath),
         schoolConfigured = if (pack != null) packConfigured else autoRefresh?.canCheckInBackground == true,
+        sessionExpired = if (pack != null) packSessionExpired else autoRefreshExpired,
         academic = academic,
         scheduleSchoolId = if (pack == null) autoRefresh?.schoolId else null,
         autoRefreshStatus = autoRefresh?.lastResult.orEmpty(),
@@ -403,10 +412,13 @@ internal fun CampusControlCenterOverlay(
         return
     }
     var previewVersion by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
     val refresh by CampusDashboardRefresh.status.collectAsState()
     LaunchedEffect(refresh) { if (!refresh.running && refresh.schoolKey != null) previewVersion++ }
+    val sessionExpiredState by CampusSessionStatusStore.observe(context).collectAsState()
+    val observedAutoRefresh by AutoRefreshScheduleStore.observe(context).collectAsState()
+    LaunchedEffect(sessionExpiredState, observedAutoRefresh?.connection) { previewVersion++ }
     val preview = rememberCampusControlPreview(pull.visible, previewVersion)
-    val context = LocalContext.current
     var hideGpaOverride by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(hideGpaOverride) {
         val target = hideGpaOverride ?: return@LaunchedEffect
@@ -467,8 +479,9 @@ internal fun CampusControlCenterOverlay(
         else -> stringResource(R.string.campus_service_school)
     }
     val schoolSubtitle = when {
-        hasCustomNickname -> preview.schoolName.ifBlank { stringResource(R.string.campus_account_signed_in) }
         preview.schoolName.isBlank() -> stringResource(R.string.campus_service_school_empty)
+        preview.sessionExpired -> stringResource(R.string.campus_account_session_expired)
+        hasCustomNickname -> preview.schoolName.ifBlank { stringResource(R.string.campus_account_signed_in) }
         preview.autoRefreshOnly -> stringResource(R.string.campus_account_fallback_hint)
         !preview.schoolConfigured -> stringResource(R.string.campus_service_school_unconfigured)
         latestCapSyncLabel.isNotEmpty() -> stringResource(R.string.campus_account_signed_in)
@@ -497,6 +510,7 @@ internal fun CampusControlCenterOverlay(
     }
     val updateSubtitle = when {
         pendingCount > 0 -> stringResource(R.string.campus_home_update_pending_hint)
+        preview.sessionExpired -> stringResource(R.string.campus_session_expired_notice)
         lastSyncLabel.isNotEmpty() -> stringResource(R.string.campus_service_update_last, lastSyncLabel)
         preview.autoRefreshStatus.isNotBlank() -> preview.autoRefreshStatus
         else -> stringResource(R.string.campus_service_update_never)
@@ -575,6 +589,7 @@ internal fun CampusControlCenterOverlay(
     } else null
     val updateHero = when {
         pendingCount > 0 -> stringResource(R.string.campus_home_update_pending, pendingCount)
+        preview.sessionExpired -> stringResource(R.string.campus_account_session_expired)
         preview.lastRemoteCourseCount > 0 -> stringResource(R.string.campus_home_update_courses, preview.lastRemoteCourseCount)
         preview.lastSyncTimeMs > 0L -> stringResource(R.string.campus_home_update_up_to_date)
         else -> null
@@ -817,6 +832,7 @@ internal fun CampusControlCenterOverlay(
             }
             val footer = when {
                 editor.editing -> null
+                preview.sessionExpired -> stringResource(R.string.campus_session_expired_notice)
                 refresh.failed && refresh.schoolKey == layoutKey -> stringResource(R.string.campus_layout_failure)
                 signedIn && latestCapSyncLabel.isNotEmpty() -> stringResource(R.string.campus_home_last_sync, latestCapSyncLabel)
                 else -> null

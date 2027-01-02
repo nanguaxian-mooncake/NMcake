@@ -541,6 +541,7 @@ class CampusPackRepository(
     fun signOut(context: Context, id: String) {
         val app = context.applicationContext
         CampusCredentialStore.clear(app, id)
+        com.nangua.nmcake.data.campus.CampusSessionStatusStore.clear(app)
         com.nangua.nmcake.feature.campus.runtime.CampusSessionCache.shared.invalidatePack(id)
         CampusCacheStore.updateMeta(app) { meta ->
             meta.copy(selectedPackId = meta.selectedPackId?.takeUnless { it == id })
@@ -555,6 +556,9 @@ class CampusPackRepository(
             extensionFile(app, id).delete()
         }
         com.nangua.nmcake.feature.campus.runtime.CampusSessionCache.shared.invalidatePack(id)
+        if (com.nangua.nmcake.data.campus.CampusSessionStatusStore.current(app)?.packId == id) {
+            com.nangua.nmcake.data.campus.CampusSessionStatusStore.clear(app)
+        }
         CampusCacheStore.updateMeta(app) { meta ->
             meta.copy(
                 installedIds = meta.installedIds - id,

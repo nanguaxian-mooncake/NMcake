@@ -464,7 +464,7 @@ fun CourseScheduleAppUi(
     }
     val prompts = rememberHomeLaunchPrompts(
         state, versionWelcomeVisible, screen, dialogs.visible, automaticUpdates.dialog,
-        courseEditorRequest, openScheduleAdjustments
+        courseEditorRequest, openScheduleAdjustments, campusOverlayVisible = campusPull.visible
     )
     val festiveSettings by remember(context) { FestiveThemePreferences.get(context).settings }
         .collectAsStateWithLifecycle()

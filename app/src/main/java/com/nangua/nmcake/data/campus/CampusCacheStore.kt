@@ -293,6 +293,7 @@ object CampusCacheStore {
 
     private const val UiPrefsName = "campus_ui_prefs"
     private const val KeyPullHintSeen = "campus_pull_hint_seen"
+    private const val KeySessionReminderEnabled = "campus_session_reminder_enabled"
 
     fun hasSeenPullHint(context: Context): Boolean =
         context.applicationContext
@@ -304,6 +305,19 @@ object CampusCacheStore {
             .getSharedPreferences(UiPrefsName, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KeyPullHintSeen, true)
+            .apply()
+    }
+
+    fun isSessionReminderEnabled(context: Context): Boolean =
+        context.applicationContext
+            .getSharedPreferences(UiPrefsName, Context.MODE_PRIVATE)
+            .getBoolean(KeySessionReminderEnabled, true)
+
+    fun setSessionReminderEnabled(context: Context, enabled: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(UiPrefsName, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KeySessionReminderEnabled, enabled)
             .apply()
     }
 

@@ -248,4 +248,12 @@
     <string name="campus_credits_by_type_title">By Course Category</string>
     <string name="campus_credits_by_term_title">Course Credits</string>
     <string name="campus_credits_value">%1$s cr</string>
+    <string name="campus_account_session_expired">Sign-in expired</string>
+    <string name="campus_session_expired_notice">School sign-in expired. Sign in again.</string>
+    <string name="campus_session_relogin_action">Sign in again</string>
+    <string name="campus_auto_refresh_session_expired">School portal sign-in expired. Verify the connection again.</string>
+    <string name="campus_session_expired_dialog_title">School sign-in expired</string>
+    <string name="campus_session_expired_dialog_message">Your school account session has expired and automatic sync is paused. Sign in again to resume.</string>
+    <string name="campus_session_reminder_title">Sign-in expiry reminder</string>
+    <string name="campus_session_reminder_summary">Remind me when the app opens if the school session expired</string>
 </resources>

@@ -24,15 +24,20 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nangua.nmcake.app.ui.Screen
+import com.nangua.nmcake.app.ui.openHomeSettingsDetail
 import com.nangua.nmcake.core.lifecycle.ApplicationScopeOwner
 import com.nangua.nmcake.core.remoteconfig.RemoteExperienceState
 import com.nangua.nmcake.core.remoteconfig.RemoteNotice
 import com.nangua.nmcake.core.remoteconfig.SleepDownRemoteConfig
+import com.nangua.nmcake.data.campus.CampusCacheStore
+import com.nangua.nmcake.data.campus.CampusSessionStatusStore
 import com.nangua.nmcake.data.festive.FestiveThemeRepository
 import com.nangua.nmcake.data.preferences.FestiveThemePreferences
 import com.nangua.nmcake.domain.schedule.formatScheduleDate
+import com.nangua.nmcake.feature.campus.runtime.CampusSessionAlerts
 import com.nangua.nmcake.feature.course.editor.CourseEditorOverlayRequest
 import com.nangua.nmcake.feature.onboarding.VersionWelcomeEntry
+import com.nangua.nmcake.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.nangua.nmcake.feature.settings.HolidayReminder
 import com.nangua.nmcake.feature.settings.ScheduleAdjustmentsActivity
 import com.nangua.nmcake.feature.settings.UpcomingHoliday
@@ -40,14 +45,17 @@ import com.nangua.nmcake.feature.update.AppUpdateDialog
 import com.nangua.nmcake.model.AppState
 import com.nangua.nmcake.model.ScheduleConfigEntity
 import com.nangua.nmcake.model.festive.FestiveConsentState
+import com.nangua.nmcake.model.navigation.SettingsPage
 import com.nangua.nmcake.transition.TransitionRouteId
 import com.nangua.nmcake.transition.openRegisteredActivity
 import com.nangua.nmcake.ui.designsystem.LiquidAlertAction
 import com.nangua.nmcake.ui.designsystem.LiquidAlertActionStyle
 import com.nangua.nmcake.ui.designsystem.LiquidAlertDialog
 import com.nangua.nmcake.ui.designsystem.LiquidAlertOverlay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The holiday prompt and the assistant both edit the same schedule adjustments. */
 @Composable
@@ -79,9 +87,11 @@ internal class HomeLaunchPrompts(
     val experience: RemoteExperienceState,
     val showFestiveOffer: Boolean,
     val holiday: UpcomingHoliday?,
+    val sessionReminder: Boolean,
     val dismissFestiveOffer: () -> Unit,
     val dismissHoliday: () -> Unit,
-    val editHoliday: () -> Unit
+    val editHoliday: () -> Unit,
+    val dismissSessionReminder: () -> Unit
 ) {
     val remotePending get() = experience.agreement != null || experience.notice != null
     val allowLocalPrompts get() = ready && !remotePending
@@ -95,7 +105,8 @@ internal fun rememberHomeLaunchPrompts(
     homeDialogVisible: Boolean,
     updateDialog: AppUpdateDialog?,
     courseEditorRequest: CourseEditorOverlayRequest?,
-    openAdjustments: (ScheduleConfigEntity) -> Unit
+    openAdjustments: (ScheduleConfigEntity) -> Unit,
+    campusOverlayVisible: Boolean = false,
 ): HomeLaunchPrompts {
     val context = LocalContext.current
     val remoteExperience by SleepDownRemoteConfig.experience.collectAsStateWithLifecycle()
@@ -173,11 +184,59 @@ internal fun rememberHomeLaunchPrompts(
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    // School session expiry reminder: only once per app launch, only when the user is idle on Home
+    // and no other prompt is competing, and only while the user keeps the reminder enabled.
+    val sessionExpiredState by CampusSessionStatusStore.observe(context).collectAsStateWithLifecycle()
+    val autoRefreshProfile by AutoRefreshScheduleStore.observe(context).collectAsStateWithLifecycle()
+    var campusSessionExpired by remember(context) { mutableStateOf(false) }
+    LaunchedEffect(sessionExpiredState, autoRefreshProfile?.connection) {
+        campusSessionExpired = withContext(Dispatchers.IO) { CampusSessionAlerts.anyExpired(context) }
+    }
+    var sessionReminderShown by rememberSaveable { mutableStateOf(false) }
+    var sessionReminderVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(
+        canShowLaunchPrompts,
+        state.loaded,
+        screen,
+        homeDialogVisible,
+        updateDialog,
+        courseEditorRequest,
+        remotePromptPending,
+        upcomingHoliday,
+        showFestiveConsentOffer,
+        festiveSettings.consentState,
+        campusOverlayVisible,
+        campusSessionExpired,
+        sessionReminderShown,
+    ) {
+        if (
+            !canShowLaunchPrompts ||
+            !state.loaded ||
+            screen !is Screen.Home ||
+            homeDialogVisible ||
+            updateDialog != null ||
+            courseEditorRequest != null ||
+            remotePromptPending ||
+            upcomingHoliday != null ||
+            showFestiveConsentOffer ||
+            campusOverlayVisible ||
+            festiveSettings.consentState == FestiveConsentState.UNDECIDED ||
+            !campusSessionExpired ||
+            sessionReminderShown
+        ) return@LaunchedEffect
+        if (!CampusCacheStore.isSessionReminderEnabled(context)) return@LaunchedEffect
+        delay(320)
+        if (CampusCacheStore.isSessionReminderEnabled(context)) {
+            sessionReminderShown = true
+            sessionReminderVisible = true
+        }
+    }
     return HomeLaunchPrompts(
         ready = canShowLaunchPrompts,
         experience = remoteExperience,
         showFestiveOffer = showFestiveConsentOffer,
         holiday = upcomingHoliday,
+        sessionReminder = sessionReminderVisible,
         dismissFestiveOffer = { showFestiveConsentOffer = false },
         dismissHoliday = {
             upcomingHoliday?.let { HolidayReminder.dismissHoliday(context, it) }
@@ -186,7 +245,8 @@ internal fun rememberHomeLaunchPrompts(
         editHoliday = {
             upcomingHoliday = null
             openAdjustments(latestHomeConfig)
-        }
+        },
+        dismissSessionReminder = { sessionReminderVisible = false }
     )
 }
 
@@ -278,6 +338,28 @@ internal fun HomeLaunchPrompts.Dialogs(
                 onDismissRequest = { dismissHoliday() }
             )
         }
+    }
+
+    if (allowLocalPrompts && holiday == null && !showFestiveOffer && sessionReminder) {
+        LiquidAlertDialog(
+            title = stringResource(com.nangua.nmcake.R.string.campus_session_expired_dialog_title),
+            message = stringResource(com.nangua.nmcake.R.string.campus_session_expired_dialog_message),
+            actions = listOf(
+                LiquidAlertAction(stringResource(com.nangua.nmcake.R.string.ui_later), LiquidAlertActionStyle.Cancel) {
+                    dismissSessionReminder()
+                },
+                LiquidAlertAction(
+                    stringResource(com.nangua.nmcake.R.string.campus_session_relogin_action),
+                    LiquidAlertActionStyle.Primary,
+                    onClick = {
+                        dismissSessionReminder()
+                        context.openHomeSettingsDetail(SettingsPage.AutoRefreshSchedule, config.id)
+                    },
+                ),
+            ),
+            config = config,
+            onDismissRequest = { dismissSessionReminder() },
+        )
     }
 }
 

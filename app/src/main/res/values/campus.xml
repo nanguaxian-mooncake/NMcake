@@ -248,4 +248,12 @@
     <string name="campus_credits_by_type_title">按课程类别汇总</string>
     <string name="campus_credits_by_term_title">已修课程学分</string>
     <string name="campus_credits_value">%1$s 学分</string>
+    <string name="campus_account_session_expired">登录已失效</string>
+    <string name="campus_session_expired_notice">学校登录已失效，请重新登录</string>
+    <string name="campus_session_relogin_action">去重新登录</string>
+    <string name="campus_auto_refresh_session_expired">教务登录已失效，请重新验证连接</string>
+    <string name="campus_session_expired_dialog_title">学校登录已失效</string>
+    <string name="campus_session_expired_dialog_message">学校账号登录状态已失效，自动同步已暂停。重新登录后可恢复。</string>
+    <string name="campus_session_reminder_title">登录失效提醒</string>
+    <string name="campus_session_reminder_summary">打开 App 时提醒学校登录已失效</string>
 </resources>

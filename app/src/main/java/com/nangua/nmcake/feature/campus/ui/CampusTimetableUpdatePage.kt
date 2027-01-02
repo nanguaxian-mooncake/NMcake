@@ -31,6 +31,7 @@ import com.nangua.nmcake.ImportDraft
 import com.nangua.nmcake.R
 import com.nangua.nmcake.data.campus.CampusCacheStore
 import com.nangua.nmcake.data.campus.CampusCredentialStore
+import com.nangua.nmcake.data.campus.CampusSessionStatusStore
 import com.nangua.nmcake.data.repository.scheduleDataOrNull
 import com.nangua.nmcake.domain.campus.CampusTimetableResult
 import com.nangua.nmcake.feature.campus.pack.CampusPackRepository
@@ -90,6 +91,8 @@ internal fun CampusTimetableUpdatePage(
     var targetMessage by remember { mutableStateOf<String?>(null) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
+    var sessionExpiredError by remember { mutableStateOf(false) }
+    val sessionExpiredState by CampusSessionStatusStore.observe(context).collectAsStateWithLifecycle()
     var autoAdapters by remember { mutableStateOf<List<EduAdapter>?>(null) }
     var autoCatalogError by remember { mutableStateOf<String?>(null) }
     var autoCatalogRetry by remember { mutableIntStateOf(0) }
@@ -135,6 +138,7 @@ internal fun CampusTimetableUpdatePage(
     }
 
     val configured = pack != null && CampusCredentialStore.isConfigured(pack, creds)
+    val packSessionExpired = pack != null && configured && sessionExpiredState?.matches(pack.id, creds) == true
     val frequencyLabels = listOf(
         stringResource(R.string.settings_detail_never),
         stringResource(R.string.settings_detail_every_6_hours),
@@ -148,11 +152,13 @@ internal fun CampusTimetableUpdatePage(
         if (pack == null && autoRefresh != null) {
             fetching = true
             statusText = null
+            sessionExpiredError = false
             scope.launch {
                 runCatching { AutoRefreshScheduleCoordinator.refreshSaved(context, manual = true) }
                     .onSuccess { result ->
                         autoRefresh = AutoRefreshScheduleStore.load(context)
                         statusIsError = !result.success
+                        sessionExpiredError = false
                         statusText = result.message
                         onDataChanged()
                         if (AutoRefreshReviewStore.load(context) != null) {
@@ -162,6 +168,7 @@ internal fun CampusTimetableUpdatePage(
                     }
                     .onFailure { err ->
                         statusIsError = true
+                        sessionExpiredError = false
                         statusText = context.getString(R.string.campus_error_prefix, err.message ?: err.javaClass.simpleName)
                     }
                 fetching = false
@@ -171,6 +178,7 @@ internal fun CampusTimetableUpdatePage(
         if (!configured || spec == null || pack == null) return
         fetching = true
         statusText = null
+        sessionExpiredError = false
         scope.launch {
             val outcome = CampusTimetableRefreshCoordinator.refreshActivePack(
                 context = context,
@@ -181,6 +189,7 @@ internal fun CampusTimetableUpdatePage(
             fetched = outcome.result
             diff = outcome.diff
             statusIsError = !outcome.success
+            sessionExpiredError = outcome.sessionExpired
             statusText = outcome.message
             onDataChanged()
             if (outcome.hasPendingReview) {
@@ -210,11 +219,39 @@ internal fun CampusTimetableUpdatePage(
         },
     ) {
         statusText?.let {
-            CampusCouiNoticeGroup(text = it, backdrop = backdrop, isError = statusIsError, isSuccess = !statusIsError)
+            CampusCouiNoticeGroup(
+                text = it,
+                backdrop = backdrop,
+                isError = statusIsError,
+                isSuccess = !statusIsError,
+                actionText = if (sessionExpiredError) stringResource(R.string.campus_session_relogin_action) else null,
+                onAction = if (sessionExpiredError) onOpenSchoolAccount else null,
+            )
+        }
+        if (pack != null && packSessionExpired) {
+            CampusCouiNoticeGroup(
+                text = stringResource(R.string.campus_session_expired_notice),
+                backdrop = backdrop,
+                isError = true,
+                actionText = stringResource(R.string.campus_session_relogin_action),
+                onAction = onOpenSchoolAccount,
+            )
         }
 
         val currentAuto = autoRefresh
         if (pack == null && currentAuto != null) {
+            if (currentAuto.connection == RefreshConnection.SignInRequired) {
+                val adapter = savedAutoAdapter
+                CampusCouiNoticeGroup(
+                    text = stringResource(R.string.campus_auto_refresh_session_expired),
+                    backdrop = backdrop,
+                    isError = true,
+                    actionText = if (adapter != null) stringResource(R.string.campus_session_relogin_action) else null,
+                    onAction = if (adapter != null) {
+                        { authLauncher.launch(SwuUnifiedAuthActivity.intent(context, adapter, currentAuto.scheduleId)) }
+                    } else null,
+                )
+            }
             val autoLastLabel = campusFormatTimestamp(currentAuto.lastRefreshAt)
             val targetIdx = schedules.indexOfFirst { it.id == currentAuto.scheduleId }
             val scheduleMissing = scheduleProfiles != null && targetIdx < 0

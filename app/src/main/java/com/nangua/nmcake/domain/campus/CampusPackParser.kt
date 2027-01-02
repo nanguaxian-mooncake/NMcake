@@ -92,6 +92,7 @@ object CampusPackParser {
             capabilities = capabilities,
             captchaModels = captchaModels,
             category = category,
+            sessionExpired = optionalExpr(root, "sessionExpired"),
         )
     }
 

@@ -29,7 +29,7 @@ import com.nangua.nmcake.domain.campus.CampusTimeSlot
 import com.nangua.nmcake.feature.campus.pack.CampusPackRepository
 import com.nangua.nmcake.feature.campus.runtime.CampusServiceFilters
 import com.nangua.nmcake.feature.campus.runtime.CampusHttpException
-import com.nangua.nmcake.feature.campus.runtime.CampusPackRuntime
+import com.nangua.nmcake.feature.campus.runtime.campusPackRuntime
 import com.nangua.nmcake.feature.campus.runtime.CampusSessionExpiredException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -129,7 +129,7 @@ private fun CampusQueryContent(
     // Delay dependent floor/period requests and validation until the user confirms a building.
     val queryFields = if (pickingBuilding) service.parameters.filter { it == building || it.key == "campus" }
         else service.parameters
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { campusPackRuntime(context) }
     val today = remember { LocalDate.now() }
     val days = remember { List(14) { today.with(DayOfWeek.MONDAY).plusDays(it.toLong()) } }
     var values by remember {
@@ -202,10 +202,13 @@ private fun CampusQueryContent(
             throw cancelled
         } catch (error: Exception) {
             if (request === input) {
-                failure = if (!classrooms) R.string.campus_utilities_failed
-                else if (error is CampusSessionExpiredException ||
-                    (error is CampusHttpException && error.status in listOf(401, 403))
-                ) R.string.campus_classrooms_expired else R.string.campus_classrooms_failed
+                failure = when {
+                    error is CampusSessionExpiredException ||
+                        (error is CampusHttpException && error.status in listOf(401, 403)) ->
+                        R.string.campus_classrooms_expired
+                    classrooms -> R.string.campus_classrooms_failed
+                    else -> R.string.campus_utilities_failed
+                }
                 failureDetail = error.message?.trim()?.takeIf { it.isNotEmpty() }
             }
         } finally {
